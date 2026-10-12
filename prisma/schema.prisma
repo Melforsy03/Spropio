@@ -1,0 +1,1064 @@
+// Spropio — modelo de datos.
+// Terrenos son el producto principal: sus atributos filtrables son columnas reales.
+// Otros tipos de inmueble usan las columnas comunes + `attributes` (JSON validado por tipo).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Enums ─────────────────────────────
+
+enum Role {
+  SUPERADMIN
+  ADMIN
+  ASESOR // asesor interno de Spropio
+  INMOBILIARIA // dueño/administrador de una cuenta de inmobiliaria
+  AGENTE
+  PROPIETARIO // dueño directo
+  CLIENTE
+}
+
+enum IdType {
+  CEDULA
+  RUC
+  PASAPORTE
+}
+
+enum AgencyRole {
+  OWNER
+  ADMIN
+  AGENT
+}
+
+enum Region {
+  costa
+  sierra
+  amazonia
+  insular
+}
+
+enum Operation {
+  VENTA
+  ALQUILER
+  ANTICRESIS
+}
+
+enum ListingStatus {
+  BORRADOR
+  EN_REVISION
+  PUBLICADO
+  PAUSADO
+  RESERVADO
+  VENDIDO
+  ALQUILADO
+  VENCIDO
+  RECHAZADO
+}
+
+enum FeaturedLevel {
+  NINGUNO
+  DESTACADO
+  SUPER_DESTACADO
+}
+
+enum LocationPrecision {
+  EXACTA
+  APROXIMADA
+}
+
+enum LandUse {
+  RESIDENCIAL
+  COMERCIAL
+  MIXTO
+  AGRICOLA
+  INDUSTRIAL
+  TURISTICO
+  PROTECCION
+}
+
+enum Topography {
+  PLANO
+  SEMIPLANO
+  IRREGULAR
+  PENDIENTE
+}
+
+enum RoadAccess {
+  ASFALTADO
+  ADOQUINADO
+  LASTRADO
+  TIERRA
+  SIN_ACCESO_VEHICULAR
+}
+
+enum TitleStatus {
+  ESCRITURA_INDIVIDUAL
+  ESCRITURA_GLOBAL // derechos y acciones
+  EN_TRAMITE
+  POSESION
+}
+
+enum MediaType {
+  FOTO
+  VIDEO
+  TOUR_360
+  PLANO
+  DOCUMENTO
+}
+
+enum ProjectStatus {
+  PREVENTA
+  EN_CONSTRUCCION
+  ENTREGA_INMEDIATA
+  ENTREGADO
+}
+
+enum UnitStatus {
+  DISPONIBLE
+  RESERVADO
+  VENDIDO
+  BLOQUEADO
+}
+
+enum LeadSource {
+  FORMULARIO
+  WHATSAPP
+  LLAMADA
+  QR
+  FACEBOOK
+  INSTAGRAM
+  TIKTOK
+  GOOGLE
+  REFERIDO
+  FERIA
+  OTRO
+}
+
+enum LeadStatus {
+  NUEVO
+  CONTACTADO
+  VISITA_AGENDADA
+  NEGOCIACION
+  CERRADO_GANADO
+  CERRADO_PERDIDO
+}
+
+enum ActivityType {
+  NOTA
+  LLAMADA
+  WHATSAPP
+  EMAIL
+  CAMBIO_ESTADO
+  VISITA
+}
+
+enum VisitStatus {
+  PROGRAMADA
+  CONFIRMADA
+  REALIZADA
+  CANCELADA
+  NO_ASISTIO
+}
+
+enum AlertFrequency {
+  NUNCA
+  INMEDIATA
+  DIARIA
+  SEMANAL
+}
+
+enum AlertChannel {
+  EMAIL
+  WHATSAPP
+}
+
+enum PlanAudience {
+  PROPIETARIO
+  AGENTE
+  INMOBILIARIA
+  PROMOTORA
+}
+
+enum SubscriptionStatus {
+  ACTIVA
+  PENDIENTE_PAGO
+  VENCIDA
+  CANCELADA
+}
+
+enum PaymentProvider {
+  PAYPHONE
+  KUSHKI
+  TRANSFERENCIA
+  MANUAL
+}
+
+enum PaymentStatus {
+  PENDIENTE
+  APROBADO
+  RECHAZADO
+  REEMBOLSADO
+}
+
+enum InvoiceStatus {
+  PENDIENTE
+  AUTORIZADA
+  RECHAZADA
+  ANULADA
+}
+
+enum ReportReason {
+  FRAUDE
+  DATOS_FALSOS
+  YA_VENDIDO
+  DUPLICADO
+  PRECIO_INCORRECTO
+  CONTENIDO_INAPROPIADO
+  OTRO
+}
+
+enum ReviewStatus {
+  PENDIENTE
+  EN_REVISION
+  APROBADO
+  RECHAZADO
+}
+
+enum PublishStatus {
+  BORRADOR
+  PUBLICADO
+  ARCHIVADO
+}
+
+// ─────────────────────── División territorial ───────────────────────
+// Fuente: INEC, Clasificador Geográfico Estadístico (códigos DPA).
+
+model Province {
+  id         Int        @id @default(autoincrement())
+  code       String     @unique @db.Char(2)
+  name       String
+  slug       String     @unique
+  region     Region
+  latitude   Float
+  longitude  Float
+  cantons    Canton[]
+  properties Property[]
+  projects   Project[]
+
+  @@map("provinces")
+}
+
+model Canton {
+  id         Int           @id @default(autoincrement())
+  code       String        @unique @db.Char(4)
+  name       String
+  slug       String
+  provinceId Int
+  province   Province      @relation(fields: [provinceId], references: [id])
+  latitude   Float
+  longitude  Float
+  parishes   Parish[]
+  sectors    Sector[]
+  properties Property[]
+  projects   Project[]
+  agencies   Agency[]
+  guides     SectorGuide[]
+  priceIndex PriceIndex[]
+
+  @@unique([provinceId, slug])
+  @@map("cantons")
+}
+
+model Parish {
+  id         Int        @id @default(autoincrement())
+  code       String     @unique @db.Char(6)
+  name       String
+  slug       String
+  urban      Boolean    @default(false) // cabecera cantonal (código terminado en 50)
+  cantonId   Int
+  canton     Canton     @relation(fields: [cantonId], references: [id])
+  latitude   Float
+  longitude  Float
+  sectors    Sector[]
+  properties Property[]
+  projects   Project[]
+
+  @@unique([cantonId, slug])
+  @@map("parishes")
+}
+
+/// Sectores o barrios comerciales (Vía a la Costa, Cumbayá, La Puntilla…). Los gestiona el admin.
+model Sector {
+  id         Int           @id @default(autoincrement())
+  name       String
+  slug       String
+  cantonId   Int
+  canton     Canton        @relation(fields: [cantonId], references: [id])
+  parishId   Int?
+  parish     Parish?       @relation(fields: [parishId], references: [id])
+  latitude   Float?
+  longitude  Float?
+  properties Property[]
+  projects   Project[]
+  guides     SectorGuide[]
+  priceIndex PriceIndex[]
+
+  @@unique([cantonId, slug])
+  @@map("sectors")
+}
+
+// ───────────────────────── Usuarios y empresas ─────────────────────────
+
+/// Perfil de usuario. `id` = auth.users.id de Supabase (se crea por trigger al registrarse).
+model Profile {
+  id               String      @id @db.Uuid
+  email            String      @unique
+  fullName         String?
+  phone            String?
+  whatsapp         String?
+  avatarUrl        String?
+  role             Role        @default(CLIENTE)
+  idType           IdType?
+  idNumber         String?
+  verified         Boolean     @default(false)
+  active           Boolean     @default(true)
+  bio              String?
+  agencyId         String?
+  agency           Agency?     @relation("AgencyMembers", fields: [agencyId], references: [id])
+  agencyRole       AgencyRole?
+  // LOPDP: consentimientos explícitos
+  acceptedTermsAt  DateTime?
+  marketingConsent Boolean     @default(false)
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  properties             Property[]            @relation("PropertyPublisher")
+  favorites              Favorite[]
+  savedSearches          SavedSearch[]
+  leadsAssigned          Lead[]                @relation("LeadAssignee")
+  leadsReceived          Lead[]                @relation("LeadPublisher")
+  leadsCreated           Lead[]                @relation("LeadUser")
+  leadActivities         LeadActivity[]
+  visits                 Visit[]
+  subscriptions          Subscription[]
+  payments               Payment[]
+  reportsFiled           Report[]              @relation("ReportReporter")
+  reportsResolved        Report[]              @relation("ReportResolver")
+  verificationsRequested VerificationRequest[] @relation("VerificationRequester")
+  verificationsReviewed  VerificationRequest[] @relation("VerificationReviewer")
+  posts                  Post[]
+  notifications          Notification[]
+  auditLogs              AuditLog[]
+
+  @@index([role])
+  @@index([agencyId])
+  @@map("profiles")
+}
+
+model Agency {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  ruc         String   @unique
+  logoUrl     String?
+  coverUrl    String?
+  description String?
+  email       String?
+  phone       String?
+  whatsapp    String?
+  website     String?
+  address     String?
+  cantonId    Int?
+  canton      Canton?  @relation(fields: [cantonId], references: [id])
+  verified    Boolean  @default(false)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  members       Profile[]      @relation("AgencyMembers")
+  properties    Property[]
+  projects      Project[]
+  subscriptions Subscription[]
+
+  @@map("agencies")
+}
+
+// ───────────────────────────── Inmuebles ─────────────────────────────
+
+model PropertyType {
+  id              Int          @id @default(autoincrement())
+  slug            String       @unique
+  name            String // plural: "Terrenos"
+  singular        String // "Terreno"
+  icon            String?
+  enabled         Boolean      @default(true)
+  isPrimary       Boolean      @default(false)
+  sortOrder       Int          @default(0)
+  /// Definición de los campos dinámicos del tipo (para formularios y validación).
+  attributeSchema Json?
+  properties      Property[]
+  priceIndex      PriceIndex[]
+
+  @@map("property_types")
+}
+
+model Amenity {
+  id         Int        @id @default(autoincrement())
+  slug       String     @unique
+  name       String
+  icon       String?
+  category   String? // seguridad, recreación, servicios…
+  properties Property[]
+  projects   Project[]
+
+  @@map("amenities")
+}
+
+model Property {
+  id          String        @id @default(cuid())
+  code        Int           @unique @default(autoincrement()) // código público: SP-000123
+  slug        String        @unique
+  title       String
+  description String
+  operation   Operation
+  typeId      Int
+  type        PropertyType  @relation(fields: [typeId], references: [id])
+  status      ListingStatus @default(BORRADOR)
+
+  // Precio (USD)
+  price           Decimal  @db.Decimal(12, 2)
+  priceNegotiable Boolean  @default(false)
+  pricePerM2      Decimal? @db.Decimal(12, 2) // calculado al guardar
+  hoaFee          Decimal? @db.Decimal(10, 2) // alícuota mensual
+
+  // Superficie y características comunes
+  landArea  Decimal? @db.Decimal(12, 2) // m²
+  builtArea Decimal? @db.Decimal(12, 2)
+  bedrooms  Int?
+  bathrooms Int?
+  halfBaths Int?
+  parking   Int?
+  floors    Int?
+  yearBuilt Int?
+  furnished Boolean?
+
+  // Terrenos
+  frontage        Decimal?     @db.Decimal(8, 2) // frente (m)
+  depth           Decimal?     @db.Decimal(8, 2) // fondo (m)
+  landUse         LandUse?
+  topography      Topography?
+  roadAccess      RoadAccess?
+  hasWater        Boolean?
+  hasElectricity  Boolean?
+  hasSewer        Boolean?
+  hasInternet     Boolean?
+  gatedCommunity  Boolean?
+  seaView         Boolean?
+  mountainView    Boolean?
+  distanceToBeach Int? // metros
+  titleStatus     TitleStatus?
+  propertyTaxPaid Boolean? // predios al día
+
+  /// Atributos específicos de otros tipos (validados según PropertyType.attributeSchema).
+  attributes Json?
+
+  // Financiamiento
+  directCredit      Boolean  @default(false)
+  minDownPaymentPct Decimal? @db.Decimal(5, 2) // 20.00 = 20 %
+  maxTermMonths     Int?
+  directCreditRate  Decimal? @db.Decimal(5, 2) // tasa anual %, 0 = sin intereses
+  acceptsBankCredit Boolean  @default(false)
+  acceptsBiess      Boolean  @default(false)
+  acceptsVisVip     Boolean  @default(false) // vivienda de interés social / público
+
+  // Ubicación
+  provinceId        Int
+  province          Province                               @relation(fields: [provinceId], references: [id])
+  cantonId          Int
+  canton            Canton                                 @relation(fields: [cantonId], references: [id])
+  parishId          Int?
+  parish            Parish?                                @relation(fields: [parishId], references: [id])
+  sectorId          Int?
+  sector            Sector?                                @relation(fields: [sectorId], references: [id])
+  address           String?
+  reference         String?
+  latitude          Float?
+  longitude         Float?
+  /// Punto PostGIS, mantenido por trigger desde latitude/longitude.
+  geog              Unsupported("geography(Point, 4326)")?
+  locationPrecision LocationPrecision                      @default(APROXIMADA)
+
+  // Multimedia
+  videoUrl  String?
+  tourUrl   String?
+  media     PropertyMedia[]
+  amenities Amenity[]
+
+  // Publicación
+  publisherId     String        @db.Uuid
+  publisher       Profile       @relation("PropertyPublisher", fields: [publisherId], references: [id])
+  agencyId        String?
+  agency          Agency?       @relation(fields: [agencyId], references: [id])
+  projectId       String?
+  project         Project?      @relation(fields: [projectId], references: [id])
+  featuredLevel   FeaturedLevel @default(NINGUNO)
+  featuredUntil   DateTime?
+  pinnedHome      Boolean       @default(false)
+  verified        Boolean       @default(false)
+  verifiedAt      DateTime?
+  rejectionReason String?
+  publishedAt     DateTime?
+  expiresAt       DateTime?
+  soldAt          DateTime?
+
+  // Contadores (desnormalizados para ordenar rápido)
+  viewsCount     Int @default(0)
+  contactsCount  Int @default(0)
+  favoritesCount Int @default(0)
+
+  // SEO
+  metaTitle       String?
+  metaDescription String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  favorites     Favorite[]
+  leads         Lead[]
+  visits        Visit[]
+  stats         PropertyStatDaily[]
+  reports       Report[]
+  verifications VerificationRequest[]
+  unit          ProjectUnit?
+
+  @@index([status, operation, typeId])
+  @@index([provinceId, cantonId])
+  @@index([price])
+  @@index([landArea])
+  @@index([publisherId])
+  @@index([agencyId])
+  @@index([featuredLevel, publishedAt])
+  @@map("properties")
+}
+
+model PropertyMedia {
+  id         String    @id @default(cuid())
+  propertyId String
+  property   Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  type       MediaType @default(FOTO)
+  url        String
+  publicId   String? // id en Cloudinary
+  width      Int?
+  height     Int?
+  caption    String?
+  sortOrder  Int       @default(0)
+  isCover    Boolean   @default(false)
+  createdAt  DateTime  @default(now())
+
+  @@index([propertyId, sortOrder])
+  @@map("property_media")
+}
+
+model PropertyStatDaily {
+  propertyId     String
+  property       Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  date           DateTime @db.Date
+  views          Int      @default(0)
+  contacts       Int      @default(0)
+  whatsappClicks Int      @default(0)
+  phoneClicks    Int      @default(0)
+  favorites      Int      @default(0)
+
+  @@id([propertyId, date])
+  @@map("property_stats_daily")
+}
+
+// ─────────────────────── Proyectos y lotizaciones ───────────────────────
+
+model Project {
+  id                String                                 @id @default(cuid())
+  name              String
+  slug              String                                 @unique
+  description       String
+  status            ProjectStatus                          @default(PREVENTA)
+  agencyId          String?
+  agency            Agency?                                @relation(fields: [agencyId], references: [id])
+  developerName     String?
+  provinceId        Int
+  province          Province                               @relation(fields: [provinceId], references: [id])
+  cantonId          Int
+  canton            Canton                                 @relation(fields: [cantonId], references: [id])
+  parishId          Int?
+  parish            Parish?                                @relation(fields: [parishId], references: [id])
+  sectorId          Int?
+  sector            Sector?                                @relation(fields: [sectorId], references: [id])
+  address           String?
+  latitude          Float?
+  longitude         Float?
+  geog              Unsupported("geography(Point, 4326)")?
+  priceFrom         Decimal?                               @db.Decimal(12, 2)
+  priceTo           Decimal?                               @db.Decimal(12, 2)
+  totalUnits        Int?
+  progressPct       Int?                                   @default(0)
+  deliveryDate      DateTime?
+  /// SVG del masterplan: cada lote es un <path id="..."> que coincide con ProjectUnit.svgId.
+  masterplanUrl     String?
+  brochureUrl       String?
+  videoUrl          String?
+  coverUrl          String?
+  gallery           Json? // [{url, caption}]
+  // Condiciones de crédito directo por defecto del proyecto
+  directCredit      Boolean                                @default(false)
+  minDownPaymentPct Decimal?                               @db.Decimal(5, 2)
+  maxTermMonths     Int?
+  directCreditRate  Decimal?                               @db.Decimal(5, 2)
+  featured          Boolean                                @default(false)
+  published         Boolean                                @default(false)
+  createdAt         DateTime                               @default(now())
+  updatedAt         DateTime                               @updatedAt
+
+  amenities  Amenity[]
+  units      ProjectUnit[]
+  properties Property[]
+  leads      Lead[]
+
+  @@map("projects")
+}
+
+/// Lote o unidad dentro de un proyecto (pinta el masterplan interactivo).
+model ProjectUnit {
+  id         String     @id @default(cuid())
+  projectId  String
+  project    Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  code       String // "Mz 3 - Lote 12"
+  block      String? // manzana / etapa
+  svgId      String? // id del path en el SVG del masterplan
+  area       Decimal    @db.Decimal(10, 2)
+  frontage   Decimal?   @db.Decimal(8, 2)
+  depth      Decimal?   @db.Decimal(8, 2)
+  price      Decimal    @db.Decimal(12, 2)
+  status     UnitStatus @default(DISPONIBLE)
+  isCorner   Boolean    @default(false) // esquinero
+  notes      String?
+  propertyId String?    @unique
+  property   Property?  @relation(fields: [propertyId], references: [id])
+  reservedAt DateTime?
+  soldAt     DateTime?
+  updatedAt  DateTime   @updatedAt
+  leads      Lead[]
+
+  @@unique([projectId, code])
+  @@index([projectId, status])
+  @@map("project_units")
+}
+
+// ───────────────────────────── CRM ─────────────────────────────
+
+model Campaign {
+  id        String     @id @default(cuid())
+  name      String // "Feria Manta Oct 2026"
+  slug      String     @unique // usado en el QR: spropio.com/q/<slug>
+  channel   LeadSource @default(QR)
+  targetUrl String?
+  startsAt  DateTime?
+  endsAt    DateTime?
+  scans     Int        @default(0)
+  createdAt DateTime   @default(now())
+  leads     Lead[]
+
+  @@map("campaigns")
+}
+
+model Lead {
+  id          String       @id @default(cuid())
+  name        String
+  email       String?
+  phone       String?
+  message     String?
+  source      LeadSource   @default(FORMULARIO)
+  status      LeadStatus   @default(NUEVO)
+  propertyId  String?
+  property    Property?    @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  projectId   String?
+  project     Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  unitId      String?
+  unit        ProjectUnit? @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  campaignId  String?
+  campaign    Campaign?    @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  /// Usuario registrado que hizo la consulta (si inició sesión).
+  userId      String?      @db.Uuid
+  user        Profile?     @relation("LeadUser", fields: [userId], references: [id], onDelete: SetNull)
+  /// Anunciante que recibe el lead.
+  publisherId String?      @db.Uuid
+  publisher   Profile?     @relation("LeadPublisher", fields: [publisherId], references: [id], onDelete: SetNull)
+  /// Asesor asignado (CRM interno).
+  assigneeId  String?      @db.Uuid
+  assignee    Profile?     @relation("LeadAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  consent     Boolean      @default(false) // LOPDP
+  utmSource   String?
+  utmMedium   String?
+  utmCampaign String?
+  lostReason  String?
+  budget      Decimal?     @db.Decimal(12, 2)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  activities LeadActivity[]
+  visits     Visit[]
+
+  @@index([status])
+  @@index([assigneeId, status])
+  @@index([publisherId, createdAt])
+  @@index([propertyId])
+  @@map("leads")
+}
+
+model LeadActivity {
+  id        String       @id @default(cuid())
+  leadId    String
+  lead      Lead         @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  authorId  String?      @db.Uuid
+  author    Profile?     @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  type      ActivityType
+  content   String?
+  createdAt DateTime     @default(now())
+
+  @@index([leadId, createdAt])
+  @@map("lead_activities")
+}
+
+model Visit {
+  id          String      @id @default(cuid())
+  leadId      String?
+  lead        Lead?       @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  propertyId  String?
+  property    Property?   @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  agentId     String?     @db.Uuid
+  agent       Profile?    @relation(fields: [agentId], references: [id], onDelete: SetNull)
+  scheduledAt DateTime
+  durationMin Int         @default(60)
+  status      VisitStatus @default(PROGRAMADA)
+  notes       String?
+  createdAt   DateTime    @default(now())
+
+  @@index([agentId, scheduledAt])
+  @@map("visits")
+}
+
+// ───────────────────────── Área del cliente ─────────────────────────
+
+model Favorite {
+  userId     String   @db.Uuid
+  user       Profile  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@id([userId, propertyId])
+  @@map("favorites")
+}
+
+model SavedSearch {
+  id             String         @id @default(cuid())
+  userId         String         @db.Uuid
+  user           Profile        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name           String
+  filters        Json
+  frequency      AlertFrequency @default(DIARIA)
+  channel        AlertChannel   @default(EMAIL)
+  lastNotifiedAt DateTime?
+  createdAt      DateTime       @default(now())
+
+  @@index([frequency])
+  @@map("saved_searches")
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String    @db.Uuid
+  user      Profile   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  title     String
+  body      String?
+  url       String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt])
+  @@map("notifications")
+}
+
+// ───────────────────────── Planes y pagos ─────────────────────────
+
+model Plan {
+  id                  String         @id @default(cuid())
+  slug                String         @unique
+  name                String
+  audience            PlanAudience
+  description         String?
+  priceMonthly        Decimal        @db.Decimal(10, 2)
+  priceYearly         Decimal?       @db.Decimal(10, 2)
+  maxActiveListings   Int
+  maxPhotosPerListing Int            @default(20)
+  featuredSlots       Int            @default(0)
+  superFeaturedSlots  Int            @default(0)
+  listingDurationDays Int            @default(60)
+  includesProjects    Boolean        @default(false)
+  includesCrm         Boolean        @default(false)
+  maxAgents           Int            @default(1)
+  features            Json? // lista de beneficios para mostrar
+  active              Boolean        @default(true)
+  sortOrder           Int            @default(0)
+  subscriptions       Subscription[]
+
+  @@map("plans")
+}
+
+model Subscription {
+  id        String             @id @default(cuid())
+  planId    String
+  plan      Plan               @relation(fields: [planId], references: [id])
+  profileId String?            @db.Uuid
+  profile   Profile?           @relation(fields: [profileId], references: [id])
+  agencyId  String?
+  agency    Agency?            @relation(fields: [agencyId], references: [id])
+  status    SubscriptionStatus @default(PENDIENTE_PAGO)
+  startsAt  DateTime?
+  endsAt    DateTime?
+  autoRenew Boolean            @default(false)
+  createdAt DateTime           @default(now())
+  payments  Payment[]
+
+  @@index([profileId])
+  @@index([agencyId])
+  @@map("subscriptions")
+}
+
+model Payment {
+  id             String          @id @default(cuid())
+  subscriptionId String?
+  subscription   Subscription?   @relation(fields: [subscriptionId], references: [id])
+  profileId      String          @db.Uuid
+  profile        Profile         @relation(fields: [profileId], references: [id])
+  concept        String // "Plan Premium mensual", "Destacar aviso SP-000123"
+  subtotal       Decimal         @db.Decimal(10, 2)
+  tax            Decimal         @db.Decimal(10, 2) // IVA
+  total          Decimal         @db.Decimal(10, 2)
+  provider       PaymentProvider
+  providerRef    String?
+  status         PaymentStatus   @default(PENDIENTE)
+  paidAt         DateTime?
+  raw            Json? // respuesta de la pasarela
+  createdAt      DateTime        @default(now())
+  invoice        Invoice?
+
+  @@index([profileId, createdAt])
+  @@map("payments")
+}
+
+/// Factura electrónica SRI.
+model Invoice {
+  id              String        @id @default(cuid())
+  paymentId       String        @unique
+  payment         Payment       @relation(fields: [paymentId], references: [id])
+  number          String?       @unique // 001-001-000000123
+  accessKey       String?       @unique // clave de acceso (49 dígitos)
+  status          InvoiceStatus @default(PENDIENTE)
+  customerIdType  IdType
+  customerId      String
+  customerName    String
+  customerEmail   String
+  customerAddress String?
+  xmlUrl          String?
+  pdfUrl          String?
+  authorizedAt    DateTime?
+  createdAt       DateTime      @default(now())
+
+  @@map("invoices")
+}
+
+// ───────────────────────── Moderación y confianza ─────────────────────────
+
+model Report {
+  id            String       @id @default(cuid())
+  propertyId    String
+  property      Property     @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  reporterId    String?      @db.Uuid
+  reporter      Profile?     @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  reporterEmail String?
+  reason        ReportReason
+  details       String?
+  status        ReviewStatus @default(PENDIENTE)
+  resolvedById  String?      @db.Uuid
+  resolvedBy    Profile?     @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  resolution    String?
+  createdAt     DateTime     @default(now())
+  resolvedAt    DateTime?
+
+  @@index([status])
+  @@map("reports")
+}
+
+/// Solicitud del sello "Spropio Verificado".
+model VerificationRequest {
+  id          String       @id @default(cuid())
+  propertyId  String
+  property    Property     @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  requesterId String       @db.Uuid
+  requester   Profile      @relation("VerificationRequester", fields: [requesterId], references: [id])
+  reviewerId  String?      @db.Uuid
+  reviewer    Profile?     @relation("VerificationReviewer", fields: [reviewerId], references: [id])
+  /// [{type: "ESCRITURA" | "CERTIFICADO_GRAVAMENES" | "PREDIO" | "CEDULA", url}]
+  documents   Json
+  status      ReviewStatus @default(PENDIENTE)
+  notes       String?
+  createdAt   DateTime     @default(now())
+  reviewedAt  DateTime?
+
+  @@index([status])
+  @@map("verification_requests")
+}
+
+// ───────────────────────── Contenido (CMS) ─────────────────────────
+
+model Post {
+  id              String        @id @default(cuid())
+  slug            String        @unique
+  title           String
+  excerpt         String?
+  content         String // Markdown / MDX
+  coverUrl        String?
+  category        String?
+  tags            String[]
+  status          PublishStatus @default(BORRADOR)
+  authorId        String?       @db.Uuid
+  author          Profile?      @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  publishedAt     DateTime?
+  metaTitle       String?
+  metaDescription String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@map("posts")
+}
+
+/// Guías de sector: "Terrenos en Manta", "Vivir en Samborondón".
+model SectorGuide {
+  id         String        @id @default(cuid())
+  slug       String        @unique
+  title      String
+  cantonId   Int
+  canton     Canton        @relation(fields: [cantonId], references: [id])
+  sectorId   Int?
+  sector     Sector?       @relation(fields: [sectorId], references: [id])
+  summary    String?
+  content    String
+  coverUrl   String?
+  highlights Json? // [{label, value}] p. ej. clima, distancia a la playa
+  status     PublishStatus @default(BORRADOR)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  @@map("sector_guides")
+}
+
+/// Índice de precio por m² (se recalcula periódicamente desde los avisos).
+model PriceIndex {
+  id            Int          @id @default(autoincrement())
+  cantonId      Int
+  canton        Canton       @relation(fields: [cantonId], references: [id])
+  sectorId      Int?
+  sector        Sector?      @relation(fields: [sectorId], references: [id])
+  typeId        Int
+  type          PropertyType @relation(fields: [typeId], references: [id])
+  operation     Operation    @default(VENTA)
+  period        DateTime     @db.Date // primer día del mes
+  avgPriceM2    Decimal      @db.Decimal(12, 2)
+  medianPriceM2 Decimal      @db.Decimal(12, 2)
+  sampleSize    Int
+
+  @@unique([cantonId, sectorId, typeId, operation, period])
+  @@map("price_index")
+}
+
+model Banner {
+  id        String    @id @default(cuid())
+  placement String // home_hero, listados_top…
+  title     String?
+  subtitle  String?
+  imageUrl  String
+  linkUrl   String?
+  sortOrder Int       @default(0)
+  active    Boolean   @default(true)
+  startsAt  DateTime?
+  endsAt    DateTime?
+
+  @@map("banners")
+}
+
+model Testimonial {
+  id        String  @id @default(cuid())
+  name      String
+  role      String? // "Compró un terreno en Manta"
+  quote     String
+  avatarUrl String?
+  rating    Int     @default(5)
+  active    Boolean @default(true)
+  sortOrder Int     @default(0)
+
+  @@map("testimonials")
+}
+
+model Faq {
+  id        String  @id @default(cuid())
+  category  String
+  question  String
+  answer    String
+  sortOrder Int     @default(0)
+  active    Boolean @default(true)
+
+  @@map("faqs")
+}
+
+/// Páginas institucionales y legales editables (términos, privacidad, nosotros).
+model Page {
+  id        String        @id @default(cuid())
+  slug      String        @unique
+  title     String
+  content   String
+  status    PublishStatus @default(PUBLICADO)
+  updatedAt DateTime      @updatedAt
+
+  @@map("pages")
+}
+
+// ───────────────────────── Sistema ─────────────────────────
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?  @db.Uuid
+  actor     Profile? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action    String // property.approve, user.suspend…
+  entity    String
+  entityId  String?
+  changes   Json?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([actorId, createdAt])
+  @@map("audit_logs")
+}
+
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  @@map("settings")
+}
