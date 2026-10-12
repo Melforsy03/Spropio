@@ -18,6 +18,7 @@ import { ProjectsShowcase } from "@/components/home/projects-showcase";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { WhatsAppFloat } from "@/components/layout/whatsapp-float";
+import { CompareBar } from "@/components/property/compare-bar";
 import { PropertyCard } from "@/components/property/property-card";
 import { Button } from "@/components/ui/button";
 import { HERO_IMAGE, POPULAR_LOCATIONS, STATS } from "@/lib/home-content";
@@ -298,6 +299,7 @@ export default async function HomePage() {
       <SiteFooter />
 
       <WhatsAppFloat />
+      <CompareBar />
     </>
   );
 }

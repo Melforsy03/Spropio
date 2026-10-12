@@ -373,7 +373,15 @@ Ingresos adicionales: destacar aviso individual, banners publicitarios, servicio
   - [x] Notificaciones en el panel (moderación, consultas, planes, vencimientos)
   - [x] Perfil público del anunciante, inmobiliaria con RUC y logo, equipo de agentes
   - [x] Página `/publicar` con planes; vencimiento automático de avisos (cron diario)
-- [ ] Fase 5 — Cuenta del cliente (siguiente)
+- [x] **Fase 5 — Cuenta del cliente**
+  - [x] Favoritos en la cuenta (se suman los del navegador al ingresar) y vistos recientemente
+  - [x] Comparador de hasta 4 inmuebles con el mejor valor resaltado y enlace para compartir
+  - [x] Búsquedas guardadas con alertas al instante, diarias o semanales (notificación + correo con Resend)
+  - [x] Mi cuenta con pestañas: datos, favoritos, alertas, mis consultas, notificaciones
+  - [x] Formulario de contacto precargado con la sesión; consultas ligadas a la cuenta
+  - [x] Denunciar aviso desde la ficha (va a Moderación)
+  - [x] Correos transaccionales listos (nueva consulta, moderación, alertas) al configurar Resend
+- [ ] Fase 6 — Proyectos y lotizaciones: alta y gestión desde el panel (siguiente)
 
 > **Mapas:** se usa MapLibre con teselas gratuitas de OpenFreeMap (sin API key ni costo). Google Maps se puede
 > incorporar más adelante para el autocompletado de direcciones al publicar.

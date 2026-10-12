@@ -1,6 +1,6 @@
 # Spropio: funcionalidades y comportamiento esperado
 
-Este documento describe **todo lo que hace la aplicación hasta la Fase 4** y **cómo debe responder en cada caso**.
+Este documento describe **todo lo que hace la aplicación hasta la Fase 5** y **cómo debe responder en cada caso**.
 Sirve como manual de uso, como guía de pruebas (QA) y como referencia cuando algo no se comporte como se espera.
 
 - Cada sección explica la funcionalidad y luego una tabla **Caso → Respuesta esperada**.
@@ -195,6 +195,9 @@ mapa, recuadro de confianza (Verificado o consejos de seguridad), contacto, simi
 | Aviso de un dueño o agente | Muestra su nombre, "Dueño directo" o "Agente inmobiliario" y "Ver sus avisos" → `/anunciante/{id}` |
 | Compartir | En celular abre el menú del sistema; en computadora copia el enlace |
 | Corazón (favorito) | Ver 3.6 |
+| "Comparar" | Ver 3.7 |
+| "Denunciar este aviso" (debajo del recuadro de seguridad, solo avisos publicados) | Ver 3.8 |
+| Con sesión iniciada | El formulario de contacto aparece con nombre y correo ya completos |
 | Similares | Hasta 3 avisos del mismo cantón; si no hay, de la provincia; si no, del país |
 | En celular | Barra fija inferior con WhatsApp y "Contactar"; el botón flotante de WhatsApp sube para no taparla |
 | Cambios hechos desde un panel | Se ven al momento; en otro caso la ficha se actualiza cada 60 s |
@@ -222,6 +225,7 @@ mapa, recuadro de confianza (Verificado o consejos de seguridad), contacto, simi
 | El aviso ya no está Publicado (o el proyecto no está publicado) | "Esta publicación ya no está disponible." |
 | Envío correcto | "¡Mensaje enviado! El anunciante te responderá pronto." Se crea el lead (origen Formulario web), se suma un contacto a las estadísticas y **el anunciante recibe una notificación** en su panel |
 | Marcó "Quiero agendar una visita" | "¡Listo! Un asesor te contactará para coordinar la visita." y el lead lleva la nota correspondiente |
+| Envío con sesión iniciada | La consulta queda en Mi cuenta → Mis consultas |
 | Consulta desde un lote del masterplan | El lead queda ligado al proyecto y al lote ("Lote de interés: Mz 3 - Lote 12") |
 
 ### 3.5 Proyectos y masterplan
@@ -237,15 +241,60 @@ mapa, recuadro de confianza (Verificado o consejos de seguridad), contacto, simi
 | "Me interesa este lote" | Abre el contacto con el mensaje y el lote ya cargados |
 | Punto en la esquina del lote | Es esquinero |
 
-### 3.6 Favoritos
+### 3.6 Favoritos y vistos recientemente
 
 | Caso | Respuesta esperada |
 |---|---|
-| Clic en el corazón | Se marca y queda guardado **en ese navegador** (no requiere cuenta) |
-| Abrir en otro navegador o dispositivo | No se ven (se pasarán a la cuenta en la Fase 5) |
-| Corazón del encabezado (`/cuenta/favoritos`) | Aún no existe (Fase 5) |
+| Clic en el corazón **sin sesión** | Se marca y queda guardado **en ese navegador** |
+| Clic en el corazón **con sesión** | Se guarda en la cuenta al instante (se ve en cualquier dispositivo) y suma un favorito a las estadísticas del aviso |
+| Ingresar teniendo favoritos guardados en el navegador | Se suman a la cuenta y se borra la lista del navegador (no se duplican) |
+| Quitar un favorito | Desaparece de la lista al instante; resta del contador del aviso |
+| La sesión expira mientras guarda | Sigue funcionando en modo navegador |
+| Corazón del encabezado | Contador naranja con la cantidad y enlace a `/favoritos` |
+| `/favoritos` (con o sin cuenta) y `/cuenta/favoritos` | Tarjetas de los guardados. Si alguno se vendió, reservó o despublicó, aparece con un velo "Vendido", "Reservado" o "Ya no disponible" (y sin enlace si ya no tiene ficha) |
+| Sin favoritos | "Aún no guardas inmuebles" + botón "Ver terrenos" |
+| Abrir fichas | Se guardan las últimas 12 en el navegador; `/favoritos` muestra hasta 6 en "Vistos recientemente" (sin repetir los favoritos) |
 
-### 3.7 Perfiles públicos
+### 3.7 Comparador
+
+| Caso | Respuesta esperada |
+|---|---|
+| Botón de comparar (tarjetas y ficha) | Agrega o quita el inmueble; activo se ve naranja. La lista vive en el navegador (no requiere cuenta) |
+| Ya hay 4 y quiere agregar otro | "Puedes comparar hasta 4 inmuebles. Quita alguno primero." |
+| Hay 1 o más elegidos | Barra flotante "N de 4 para comparar" con ✕ (vaciar) y "Comparar" (con 1 dice "Elige otro" y está deshabilitado). En celular se alinea a la izquierda para no tapar WhatsApp |
+| "Comparar" | `/comparar?ids=…` con una tabla: precio, precio/m², superficie, área construida y ambientes (si alguno los tiene), frente × fondo, ubicación, uso, topografía, vía, servicios, vista al mar, urbanización cerrada, distancia a la playa, situación legal, predios, crédito directo con cuota, BIESS, banco, verificado y antigüedad |
+| Mejor valor | Se pinta en naranja el menor precio, el menor precio/m² y la mayor superficie (solo si al menos dos tienen dato) |
+| ✕ en una columna | Lo quita de la tabla y del comparador |
+| Enlace compartido | Quien lo abre ve la misma comparación y su comparador se iguala a esos inmuebles |
+| `/comparar` sin `ids` | Usa la lista del navegador; si está vacía, explica cómo usarlo |
+| Ids inválidos o avisos no visibles | Se ignoran |
+
+### 3.8 Denunciar un aviso
+
+| Caso | Respuesta esperada |
+|---|---|
+| "Denunciar este aviso" | Diálogo con motivos: posible fraude, datos falsos, ya vendido, duplicado, precio incorrecto, contenido inapropiado, otro |
+| Sin motivo | "Elige un motivo" |
+| Motivo "Otro" sin detalle | "Cuéntanos qué pasa (mínimo 10 caracteres)" |
+| Sin sesión | Pide correo ("Déjanos un correo para darte respuesta") |
+| El anunciante denuncia su propio aviso | "No puedes denunciar tu propio aviso." |
+| Repite la denuncia en menos de 24 h | "Ya recibimos tu denuncia sobre este aviso…" (no se duplica) |
+| Envío correcto | "Gracias por avisarnos. Nuestro equipo revisará el aviso." y aparece en Admin → Moderación → Denuncias |
+
+### 3.9 Alertas de búsqueda
+
+| Caso | Respuesta esperada |
+|---|---|
+| "Crear alerta" en los resultados, sin sesión | Lleva a ingresar y vuelve a la misma búsqueda |
+| "Crear alerta" con sesión | Diálogo con nombre (por defecto el título de la búsqueda) y frecuencia: **Al instante**, **Resumen diario**, **Resumen semanal** o **Solo guardar** |
+| Guardar | "¡Alerta creada!" con enlace a "Ver mis alertas". Se guardan todos los filtros (sin página, orden ni vista) y solo avisa de lo publicado **desde ese momento** |
+| Guardar otra vez la misma búsqueda | Actualiza el nombre y la frecuencia (no duplica) |
+| Más de 20 alertas | "Puedes guardar hasta 20 búsquedas…" |
+| Se publica por primera vez un aviso que coincide (alerta "Al instante") | Notificación "Nuevo aviso para «…»" (y correo si Resend está configurado), sin demorar la publicación. No avisa al propio anunciante |
+| Resumen diario o semanal | La tarea diaria envía "N avisos nuevos para «…»" con hasta 6 avisos; si no hay nada nuevo no envía; no repite lo ya avisado |
+| "Solo guardar" | Nunca avisa; sirve para volver a la búsqueda |
+
+### 3.10 Perfiles públicos
 
 | Caso | Respuesta esperada |
 |---|---|
@@ -255,7 +304,7 @@ mapa, recuadro de confianza (Verificado o consejos de seguridad), contacto, simi
 | Inmobiliaria desactivada o inexistente | 404 |
 | Sin avisos publicados | "No tiene avisos publicados en este momento." |
 
-### 3.8 Página "Publica gratis" (`/publicar`)
+### 3.11 Página "Publica gratis" (`/publicar`)
 
 Pasos, beneficios, **los 5 planes** (de la base de datos) y preguntas frecuentes de anunciantes.
 
@@ -265,7 +314,7 @@ Pasos, beneficios, **los 5 planes** (de la base de datos) y preguntas frecuentes
 | "Contratar" en un plan de pago | Abre WhatsApp de Spropio con "Quiero contratar el plan X" |
 | "Ver planes" | Baja a la sección de planes (`#planes`) |
 
-### 3.9 Encabezado, pie y elementos comunes
+### 3.12 Encabezado, pie y elementos comunes
 
 | Caso | Respuesta esperada |
 |---|---|
@@ -325,15 +374,18 @@ Campos: tipo de cuenta (**Busco**, **Vendo** o **Soy agente**), nombre y apellid
 
 ### 4.4 Mi cuenta (`/cuenta`)
 
+Pestañas: **Mis datos**, **Favoritos**, **Alertas**, **Mis consultas** y **Notificaciones** (con contador de no leídas).
+
 | Caso | Respuesta esperada |
 |---|---|
+| Mis datos | Tarjetas con la cantidad de favoritos, alertas y consultas enviadas; formulario de datos y cambio de contraseña |
 | Editar nombre, celular o novedades | Se valida igual que en el registro; "Datos actualizados." |
 | El correo | Se muestra pero no se puede cambiar ("escríbenos a soporte") |
-| Cambiar contraseña | Igual que en 4.3 |
-| Tarjeta naranja | Anunciante: "Mi panel de anunciante". Cliente: "Publicar un aviso" |
-| Usuario del staff | Botón "Panel de administración" |
+| Botón naranja | Anunciante: "Mi panel de anunciante". Cliente: "Publicar un aviso". Staff: "Panel de administración" |
 | "Salir" | Cierra la sesión y vuelve a la portada |
-| Favoritos y alertas | Marcados como "Próximamente" (Fase 5) |
+| Alertas | Cada alerta con "N nuevos" desde el último aviso, fecha de creación y del último aviso, "Ver resultados", cambio de frecuencia y borrar (con confirmación). Sin alertas: explicación y "Buscar terrenos" |
+| Mis consultas | Las enviadas con sesión **y** las enviadas antes con el mismo correo: foto, aviso, precio, fecha y mensaje; "(ya no disponible)" si el aviso dejó de publicarse |
+| Notificaciones | Avisos de las alertas y otros mensajes; no leídas resaltadas; "Marcar todo como leído" |
 
 ---
 
@@ -489,7 +541,7 @@ fecha de vencimiento, el motivo de rechazo (si lo hay) y, para borradores, "Term
 | Su aviso vence en 3 días / venció | "Tu aviso SP-… vence en 3 días" / "Tu aviso SP-… venció" |
 | Lo suman a una inmobiliaria | "Te sumaron a una inmobiliaria" |
 
-Las no leídas se resaltan en naranja; el menú muestra cuántas hay. "Marcar todo como leído" las limpia. Cada notificación lleva a la pantalla correspondiente.
+Si Resend está configurado, la nueva consulta y los cambios de moderación también llegan por correo. Las no leídas se resaltan en naranja; el menú muestra cuántas hay. "Marcar todo como leído" las limpia. Cada notificación lleva a la pantalla correspondiente.
 
 ### 5.10 Perfil público, inmobiliaria y equipo
 
@@ -614,7 +666,9 @@ las acciones sobre inmuebles y leads enlazan a su ficha. 50 por página.
 | Punto geográfico | Al guardar latitud y longitud | Mantiene el punto PostGIS para búsquedas por distancia |
 | Precio por m² | Al guardar precio o superficie | Precio ÷ área construida (o del terreno si no hay construida) |
 | Estadísticas diarias | Vistas, contactos, WhatsApp, teléfono | Suma por aviso y día (hora de Ecuador) y los totales del aviso |
-| **Vencimientos** (`/api/cron/vencimientos`) | Todos los días 11:00 UTC (6:00 en Ecuador) con Vercel Cron | Vence los avisos publicados con fecha pasada (y quita su destacado), avisa 3 días antes, quita destacados con "hasta" vencido y marca vencidas las suscripciones. Sin el secreto (`CRON_SECRET`) responde 401 |
+| **Tarea diaria** (`/api/cron/vencimientos`) | Todos los días 11:00 UTC (6:00 en Ecuador) con Vercel Cron | Vence los avisos publicados con fecha pasada (y quita su destacado), avisa 3 días antes, quita destacados con "hasta" vencido, marca vencidas las suscripciones y envía los **resúmenes diarios y semanales de alertas**. Sin el secreto (`CRON_SECRET`) responde 401 |
+| Alertas al instante | Cuando un aviso se publica por primera vez (aprobación, alta del admin o envío sin moderación) | Revisa las alertas "Al instante" y avisa a quienes coincidan, después de responder |
+| **Correos** (Resend) | Si `RESEND_API_KEY` está configurada | Además de la notificación en la app, se envía correo con la plantilla de Spropio: nueva consulta y aviso aprobado/rechazado/pausado (al anunciante) y alertas (al cliente). Sin la clave, solo notificaciones en la app |
 | Actualización de páginas | Al guardar en los paneles | Portada, ficha, perfiles y panel se refrescan al momento; si no, portada cada 5 min, ficha cada 60 s, perfiles cada 5 min y `/publicar` cada 10 min |
 
 ---
@@ -628,7 +682,7 @@ las acciones sobre inmuebles y leads enlazan a su ficha. 50 por página.
 | Fotos | Las políticas de Storage solo dejan escribir en `properties/<id>` al staff, al dueño del aviso o al administrador de su inmobiliaria; en `profiles/<uid>` al propio usuario y en `agencies/<id>` a sus administradores |
 | Redirecciones | `?next=` solo acepta rutas internas |
 | Enumeración de cuentas | La recuperación de contraseña responde igual exista o no la cuenta |
-| Spam | Campo trampa (honeypot) en el formulario de contacto |
+| Spam | Campo trampa (honeypot) en los formularios de contacto y de denuncia; las denuncias se limitan a una por persona y aviso cada 24 h |
 | Errores | En producción los mensajes para el usuario se devuelven como dato, así que siempre se ven en español y claros |
 | Auditoría | Todas las acciones del panel quedan registradas |
 | LOPDP | Consentimiento obligatorio en el registro y en los formularios de contacto; consentimiento de novedades por separado |
@@ -639,13 +693,12 @@ las acciones sobre inmuebles y leads enlazan a su ficha. 50 por página.
 
 | Pendiente | Cómo se comporta hoy | Fase |
 |---|---|---|
-| Favoritos en la cuenta, búsquedas guardadas, alertas, comparador | Favoritos solo en el navegador; el resto no existe | 5 |
-| Correos al anunciante y al cliente (nueva consulta, aprobación…) | Solo notificaciones dentro del panel | Al configurar SMTP/Resend |
+| Correos (consultas, moderación, alertas) | Programados, pero solo se envían al configurar `RESEND_API_KEY`; mientras tanto, notificaciones en la app | Producción (Resend) |
+| Alertas por WhatsApp | Solo correo y notificación en la app | 9 |
 | Confirmación de cuenta a cualquier correo | El servidor de correo por defecto de Supabase solo envía al equipo del proyecto y ~2 correos por hora | Producción (SMTP propio) |
 | Pagos con tarjeta y facturación SRI | Los planes se activan a mano desde Admin → Usuarios | 7 |
 | Alta y edición de proyectos y lotes desde el panel | Los proyectos existen como datos demo; no hay pantalla para crearlos | 6 |
 | Verificación de documentos (sello Verificado por solicitud) | El sello lo pone el admin a mano | 9 |
-| Botón "Denunciar" en la ficha | La moderación de denuncias existe, pero aún no hay botón público para crearlas | 5/8 |
 | Páginas Financiamiento, Asesoría, Términos, Privacidad, Blog, Guías, Precio del m² | "En construcción" o 404 | 8 |
 | Límite de envíos por IP en formularios y en `/api/track` | Solo honeypot | Producción |
 | Datos de contacto reales | WhatsApp `593990000000` de prueba hasta editarlos en Configuración | Producción |
@@ -671,3 +724,7 @@ Recorrido mínimo para comprobar que todo funciona después de un cambio o un de
 13. **CRM:** arrastrar un lead entre columnas; "Cerrado perdido" pide el motivo; exportar el CSV.
 14. **Configuración:** cambiar el WhatsApp → el botón flotante usa el nuevo número.
 15. **Vencimientos:** `curl -H "Authorization: Bearer $CRON_SECRET" /api/cron/vencimientos` responde con los conteos; sin la cabecera, 401.
+16. **Favoritos:** guardar uno sin sesión → ingresar → aparece en `/cuenta/favoritos` y el contador del encabezado se mantiene.
+17. **Comparador:** elegir 3 inmuebles → "Comparar" → la tabla marca en naranja el menor precio por m².
+18. **Alerta:** en `/venta/terrenos/manabi` "Crear alerta" al instante → el admin aprueba un terreno en Manabí → el cliente ve "Nuevo aviso para «…»" en Notificaciones.
+19. **Denuncia:** "Denunciar este aviso" → aparece en Admin → Moderación → Denuncias.

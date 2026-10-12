@@ -6,6 +6,7 @@ import { useActionState, useState } from "react";
 import { BadgeCheck, CheckCircle2, Loader2, Phone } from "lucide-react";
 import { WhatsAppIcon } from "@/components/brand/social-icons";
 import { submitLead, type LeadFormState } from "@/app/actions/leads";
+import { useSessionUser } from "@/components/layout/use-session";
 import { whatsappLink } from "@/lib/contact";
 import { cn } from "@/lib/utils";
 
@@ -39,6 +40,8 @@ export function ContactCard(props: ContactCardProps) {
   const { publisher, propertyId, projectId, unitId } = props;
   const [state, action, pending] = useActionState<LeadFormState, FormData>(submitLead, { ok: false });
   const [showPhone, setShowPhone] = useState(false);
+  // Con sesión iniciada, nombre y correo se completan solos.
+  const session = useSessionUser();
   const e = state.errors ?? {};
   const v = state.values;
 
@@ -121,11 +124,11 @@ export function ContactCard(props: ContactCardProps) {
           <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
 
           <div>
-            <input name="name" defaultValue={v?.name} placeholder="Nombre y apellido" autoComplete="name" className={inputClass} aria-invalid={!!e.name} />
+            <input key={`n-${session?.email}`} name="name" defaultValue={v?.name ?? session?.fullName} placeholder="Nombre y apellido" autoComplete="name" className={inputClass} aria-invalid={!!e.name} />
             <FieldError msg={e.name} />
           </div>
           <div>
-            <input name="email" type="email" defaultValue={v?.email} placeholder="Correo electrónico" autoComplete="email" className={inputClass} aria-invalid={!!e.email} />
+            <input key={`e-${session?.email}`} name="email" type="email" defaultValue={v?.email ?? session?.email} placeholder="Correo electrónico" autoComplete="email" className={inputClass} aria-invalid={!!e.email} />
             <FieldError msg={e.email} />
           </div>
           <div>

@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
-import type { Operation } from "@/generated/prisma/enums";
+import type { ListingStatus, Operation } from "@/generated/prisma/enums";
 import type { OperationSlug, PropertyTypeSlug } from "@/lib/property-types";
 import { LAND_USES, TOPOGRAPHIES, type SearchFilters, type SortKey } from "@/lib/search/filters";
 
@@ -27,6 +27,8 @@ export type ListingCard = {
   /** Crédito directo del vendedor: entrada (0–1), plazo en meses y tasa anual (0–1). */
   directCredit?: { downPayment: number; months: number; annualRate: number };
   tags: string[];
+  /** Solo se informa cuando la tarjeta puede no estar publicada (favoritos, comparador). */
+  status?: ListingStatus;
 };
 
 const cardInclude = {
@@ -86,6 +88,14 @@ function toCard(p: CardRow): ListingCard {
   };
 }
 
+/** Tarjetas en el orden de `ids`, en cualquier estado (favoritos y vistos pueden haberse vendido o pausado). */
+export async function getCardsByIds(ids: string[]): Promise<ListingCard[]> {
+  if (!ids.length) return [];
+  const rows = await db.property.findMany({ where: { id: { in: ids } }, include: cardInclude });
+  const byId = new Map<string, ListingCard>(rows.map((r) => [r.id, { ...toCard(r), status: r.status }]));
+  return ids.map((id) => byId.get(id)).filter((c): c is ListingCard => !!c);
+}
+
 /** Tarjetas de avisos visibles con un filtro libre (perfil del anunciante, inmobiliaria…). */
 export async function getListingCards(where: Prisma.PropertyWhereInput, take = 24): Promise<ListingCard[]> {
   const rows = await db.property.findMany({
@@ -126,7 +136,7 @@ export type SearchContext = {
 
 const AREA_BY_LAND = new Set(["terrenos", "quintas"]);
 
-function buildWhere(f: SearchFilters, ctx: SearchContext): Prisma.PropertyWhereInput {
+export function buildWhere(f: SearchFilters, ctx: SearchContext): Prisma.PropertyWhereInput {
   const and: Prisma.PropertyWhereInput[] = [];
   const range = (r: { min?: number; max?: number }) =>
     r.min == null && r.max == null ? undefined : { gte: r.min, lte: r.max };

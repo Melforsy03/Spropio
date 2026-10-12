@@ -1,11 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { revalidatePath } from "next/cache";
+import { runDigestAlerts } from "@/lib/alerts";
 import { db } from "@/lib/db";
 import { propertyCode } from "@/lib/labels";
 import { notify } from "@/lib/notifications";
 
 // Tarea diaria (Vercel Cron, ver vercel.json): vence los avisos cuya fecha pasó, quita destacados
-// caducados y avisa 3 días antes. Protegida con CRON_SECRET (Vercel envía "Authorization: Bearer <secreto>").
+// caducados, avisa 3 días antes y envía las alertas diarias/semanales de búsquedas guardadas. Protegida con CRON_SECRET (Vercel envía "Authorization: Bearer <secreto>").
 export async function GET(request: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
@@ -39,6 +40,9 @@ export async function GET(request: NextRequest) {
   // Planes vencidos.
   const subs = await db.subscription.updateMany({ where: { status: "ACTIVA", endsAt: { lt: now } }, data: { status: "VENCIDA" } });
 
+  // Alertas de búsquedas guardadas (diarias y semanales).
+  const alerts = await runDigestAlerts();
+
   if (expired.length || unfeatured.count) revalidatePath("/");
-  return NextResponse.json({ expired: expired.length, expiring: expiring.length, unfeatured: unfeatured.count, subscriptionsExpired: subs.count });
+  return NextResponse.json({ expired: expired.length, expiring: expiring.length, unfeatured: unfeatured.count, subscriptionsExpired: subs.count, alerts });
 }

@@ -18,6 +18,8 @@ import {
 import { WhatsAppIcon } from "@/components/brand/social-icons";
 import { ContactCard } from "@/components/property/contact-card";
 import { CreditCalculator } from "@/components/property/credit-calculator";
+import { CompareButton } from "@/components/property/compare-button";
+import { ReportListing } from "@/components/property/report-listing";
 import { FavoriteButton } from "@/components/property/favorite-button";
 import { LocationMapLazy } from "@/components/property/location-map-lazy";
 import { PropertyCard } from "@/components/property/property-card";
@@ -208,8 +210,9 @@ export default async function PropertyPage({ params }: Props) {
                     {p.priceNegotiable ? "Precio negociable" : "Precio fijo"}
                   </p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <FavoriteButton propertyId={p.id} withLabel />
+                  <CompareButton propertyId={p.id} withLabel />
                   <ShareButton title={p.title} />
                 </div>
               </div>
@@ -299,6 +302,11 @@ export default async function PropertyPage({ params }: Props) {
                 </p>
               </div>
             </section>
+            {available && (
+              <div className="-mt-4 flex justify-end">
+                <ReportListing propertyId={p.id} />
+              </div>
+            )}
           </div>
 
           <aside id="contacto-movil" className="scroll-mt-24">

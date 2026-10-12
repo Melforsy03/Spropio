@@ -11,6 +11,7 @@ import { slugify } from "@/lib/slug";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import type { Prisma } from "@/generated/prisma/client";
 import type { FeaturedLevel, ListingStatus } from "@/generated/prisma/enums";
+import { scheduleInstantAlerts } from "@/lib/alerts";
 import { notifyStatus } from "@/lib/notifications";
 import { adminPropertySchema, buildListingData, fieldErrors, forCreate, readForm, statusDates, uniqueSlug } from "@/lib/property-input";
 
@@ -76,6 +77,7 @@ export async function saveProperty(id: string | null, _prev: PropertyFormState, 
     });
     await audit(user.id, "property.update", "property", id, { status: d.status !== prev.status ? [prev.status, d.status] : undefined });
     if (d.status !== prev.status) await notifyStatus(id, d.status);
+    if (d.status === "PUBLICADO" && !prev.publishedAt) scheduleInstantAlerts(id);
     revalidatePublic(updated.slug);
     return { ok: true, message: "Cambios guardados." };
   }
@@ -95,6 +97,7 @@ export async function saveProperty(id: string | null, _prev: PropertyFormState, 
     select: { id: true },
   });
   await audit(user.id, "property.create", "property", created.id, { status: d.status });
+  if (d.status === "PUBLICADO") scheduleInstantAlerts(created.id);
   revalidatePublic();
   redirect(`/admin/propiedades/${created.id}?creado=1#fotos`);
 }
@@ -120,6 +123,7 @@ async function _setPropertyStatus(id: string, status: ListingStatus, reason?: st
   });
   await audit(user.id, `property.status`, "property", id, { from: prev.status, to: status, reason });
   await notifyStatus(id, status, reason);
+  if (status === "PUBLICADO" && !prev.publishedAt) scheduleInstantAlerts(id);
   revalidatePublic(prev.slug);
   revalidatePath("/admin/moderacion");
 }

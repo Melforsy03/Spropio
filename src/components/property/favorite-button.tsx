@@ -1,48 +1,11 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
 import { Heart } from "lucide-react";
+import { toggleFavorite, useFavorites } from "@/components/property/favorites-store";
 import { cn } from "@/lib/utils";
 
-// Favoritos guardados en el navegador. En la Fase 5 se sincronizarán con la cuenta del usuario.
-const KEY = "spropio:favoritos";
-const listeners = new Set<() => void>();
-
-function read(): string[] {
-  try {
-    return JSON.parse(localStorage.getItem(KEY) ?? "[]");
-  } catch {
-    return [];
-  }
-}
-
-function toggle(id: string) {
-  const ids = new Set(read());
-  if (ids.has(id)) ids.delete(id);
-  else ids.add(id);
-  try {
-    localStorage.setItem(KEY, JSON.stringify([...ids]));
-  } catch {
-    // almacenamiento no disponible (modo privado): se ignora
-  }
-  listeners.forEach((l) => l());
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  window.addEventListener("storage", listener);
-  return () => {
-    listeners.delete(listener);
-    window.removeEventListener("storage", listener);
-  };
-}
-
 export function FavoriteButton({ propertyId, className, withLabel = false }: { propertyId: string; className?: string; withLabel?: boolean }) {
-  const saved = useSyncExternalStore(
-    subscribe,
-    () => read().includes(propertyId),
-    () => false,
-  );
+  const saved = useFavorites().includes(propertyId);
 
   return (
     <button
@@ -52,7 +15,7 @@ export function FavoriteButton({ propertyId, className, withLabel = false }: { p
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        toggle(propertyId);
+        void toggleFavorite(propertyId);
       }}
       className={cn(
         "z-10 flex items-center justify-center gap-2 rounded-full transition",

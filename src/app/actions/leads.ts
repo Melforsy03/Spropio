@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { propertyCode } from "@/lib/labels";
 import { notify } from "@/lib/notifications";
@@ -84,8 +85,11 @@ export async function submitLead(_prev: LeadFormState, form: FormData): Promise<
     .filter(Boolean)
     .join("\n");
 
+  // Si la persona tiene sesión, la consulta queda en su historial (Mi cuenta → Consultas).
+  const user = await getCurrentUser();
   const lead = await db.lead.create({
     data: {
+      userId: user?.id,
       name: d.name,
       email: d.email || null,
       phone: d.phone || null,
@@ -106,7 +110,8 @@ export async function submitLead(_prev: LeadFormState, form: FormData): Promise<
       title: `Nueva consulta de ${d.name}`,
       body: `Aviso ${propertyCode(property.code)}${d.wantsVisit ? " · quiere agendar una visita" : ""}`,
       url: `/panel/consultas/${lead.id}`,
-    });
+      cta: "Responder la consulta",
+    }, { email: true });
   }
 
   return {

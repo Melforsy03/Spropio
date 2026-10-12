@@ -7,6 +7,7 @@ import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { useFavorites } from "@/components/property/favorites-store";
 import { useSessionName } from "./use-session";
 
 const NAV = [
@@ -25,6 +26,7 @@ type SiteHeaderProps = {
 export function SiteHeader({ overlay = false }: SiteHeaderProps) {
   const [scrolled, setScrolled] = useState(false);
   const sessionName = useSessionName();
+  const favorites = useFavorites();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -63,11 +65,16 @@ export function SiteHeader({ overlay = false }: SiteHeaderProps) {
 
         <div className="hidden items-center gap-2 lg:flex">
           <Link
-            href="/cuenta/favoritos"
-            aria-label="Favoritos"
-            className="grid size-10 place-items-center rounded-full text-white/85 transition hover:bg-white/10 hover:text-white"
+            href="/favoritos"
+            aria-label={favorites.length ? `Favoritos (${favorites.length})` : "Favoritos"}
+            className="relative grid size-10 place-items-center rounded-full text-white/85 transition hover:bg-white/10 hover:text-white"
           >
             <Heart className="size-5" />
+            {favorites.length > 0 && (
+              <span className="absolute top-0.5 right-0.5 grid min-w-4.5 place-items-center rounded-full bg-brand-orange px-1 text-[10px] leading-4.5 font-bold text-white">
+                {favorites.length > 99 ? "99+" : favorites.length}
+              </span>
+            )}
           </Link>
           <Link
             href={sessionName ? "/cuenta" : "/ingresar"}
@@ -95,6 +102,9 @@ export function SiteHeader({ overlay = false }: SiteHeaderProps) {
             <div className="flex h-full flex-col gap-8 p-6">
               <Logo className="h-9 text-white" />
               <nav className="flex flex-col gap-1" aria-label="Principal móvil">
+                <Link href="/favoritos" className="flex items-center justify-between rounded-lg px-3 py-3 text-base font-medium text-white/85 hover:bg-white/10 hover:text-white">
+                  Favoritos {favorites.length > 0 && <span className="rounded-full bg-brand-orange px-2 text-xs font-bold text-white">{favorites.length}</span>}
+                </Link>
                 {NAV.map((item) => (
                   <Link
                     key={item.href}

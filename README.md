@@ -89,6 +89,9 @@ public/
 | `/cuenta` | Mi cuenta: datos, contraseña, acceso al panel |
 | `/publicar` | Página comercial para anunciantes: cómo funciona, planes, preguntas |
 | `/anunciante/{id}`, `/inmobiliaria/{slug}` | Perfil público del anunciante o de la inmobiliaria con sus avisos |
+| `/favoritos` | Favoritos (en el navegador o en la cuenta) y vistos recientemente |
+| `/comparar?ids=a,b,c` | Comparador de hasta 4 inmuebles |
+| `/cuenta/favoritos`, `/cuenta/alertas`, `/cuenta/consultas`, `/cuenta/notificaciones` | Área del cliente |
 
 ## Panel del anunciante (`/panel`)
 
@@ -110,8 +113,8 @@ Para dueños directos, agentes e inmobiliarias (un cliente que entra a `/panel` 
   título/descripción/tipo/ubicación pasan por Moderación.
 - **Inmobiliarias:** el dueño y los administradores ven y gestionan los avisos y consultas de todo el equipo; las
   políticas de Storage (`can_manage_property`) aplican la misma regla a las fotos.
-- **Vencimientos:** `GET /api/cron/vencimientos` (Vercel Cron diario, `vercel.json`) vence avisos, avisa 3 días antes,
-  quita destacados caducados y marca planes vencidos. Requiere `Authorization: Bearer $CRON_SECRET`.
+- **Tarea diaria:** `GET /api/cron/vencimientos` (Vercel Cron diario, `vercel.json`) vence avisos, avisa 3 días antes,
+  quita destacados caducados, marca planes vencidos y envía los resúmenes diarios/semanales de alertas. Requiere `Authorization: Bearer $CRON_SECRET`.
 
 ## Panel de administración (`/admin`)
 
@@ -179,6 +182,15 @@ Marca cada punto al hacerlo.
       panel. Activarlas al configurar el SMTP/Resend.
 - [ ] Revisar los precios y cupos de los planes (`prisma/seed.ts` → tabla `plans`) antes de anunciarlos.
 - [ ] Las fotos de perfil y logos reemplazados quedan en Storage; añadir una limpieza periódica de archivos huérfanos.
+
+### Cuenta del cliente y correos (Fase 5)
+- [ ] **Resend:** crear la cuenta, verificar el dominio `spropio.com` (registros DNS SPF/DKIM) y poner `RESEND_API_KEY` y
+      `EMAIL_FROM` en Vercel. Sin la clave no se envían correos (consultas, moderación, alertas): solo notificaciones en la app.
+- [ ] Usar el mismo Resend como SMTP de Supabase Auth (confirmación de cuenta y recuperación de contraseña).
+- [ ] Enlace para darse de baja de las alertas desde el correo (hoy se gestionan en Mi cuenta → Alertas).
+- [ ] Las alertas se evalúan una por una: con miles de alertas "Al instante", pasar a una cola (p. ej. Supabase Queues o
+      Inngest) en vez de `after()`.
+- [ ] Limitar por IP las denuncias anónimas (hoy: una por correo y aviso cada 24 h + honeypot).
 
 ### Fotos (Supabase Storage)
 - [ ] Plan de Storage: el gratuito incluye 1 GB; con ~20 fotos de ~250 KB por aviso son ~200 avisos. Supabase Pro trae 100 GB.

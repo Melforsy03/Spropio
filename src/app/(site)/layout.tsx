@@ -1,3 +1,4 @@
+import { CompareBar } from "@/components/property/compare-bar";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { WhatsAppFloat } from "@/components/layout/whatsapp-float";
@@ -10,6 +11,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
       <main className="min-h-screen pt-20">{children}</main>
       <SiteFooter />
       <WhatsAppFloat />
+      <CompareBar />
     </>
   );
 }

@@ -8,6 +8,7 @@ import { ACTIVE_STATUSES, getUsage, isAdvertiser, listingScope } from "@/lib/adv
 import { audit, getCurrentUser, isStaff, type CurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { buildListingData, fieldErrors, forCreate, listingSchema, readForm, statusDates, uniqueSlug } from "@/lib/property-input";
+import { scheduleInstantAlerts } from "@/lib/alerts";
 import { getSettings } from "@/lib/settings";
 import { slugify } from "@/lib/slug";
 import { createSupabaseServer } from "@/lib/supabase/server";
@@ -130,6 +131,7 @@ export async function saveListing(id: string | null, _prev: PropertyFormState, f
     data: { ...built.data, status, ...(await statusDates(status, prev, plan.listingDurationDays)) },
   });
   await audit(u.id, intent === "enviar" ? "listing.submit" : "listing.update", "property", id, status !== prev.status ? { from: prev.status, to: status } : undefined);
+  if (status === "PUBLICADO" && !prev.publishedAt) scheduleInstantAlerts(id);
   refresh(id, prev.slug);
   return { ok: true, message };
 }

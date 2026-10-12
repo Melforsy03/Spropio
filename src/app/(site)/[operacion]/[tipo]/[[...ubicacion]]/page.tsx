@@ -4,8 +4,9 @@ import { notFound } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { SearchResults } from "@/components/search/search-results";
 import { searchListings, searchMapPoints } from "@/lib/queries/listings";
-import { countByZone, getCantons, getPropertyType, getSectors, resolveLocation } from "@/lib/queries/locations";
-import { OPERATION_LABEL, OPERATION_SLUGS, filtersToUrl, parseFilters } from "@/lib/search/filters";
+import { countByZone, getCantons, getSectors } from "@/lib/queries/locations";
+import { resolveSearch } from "@/lib/search/resolve";
+import { OPERATION_LABEL, filtersToUrl } from "@/lib/search/filters";
 
 type Props = {
   params: Promise<{ operacion: string; tipo: string; ubicacion?: string[] }>;
@@ -14,21 +15,7 @@ type Props = {
 
 async function load(props: Props) {
   const [route, query] = await Promise.all([props.params, props.searchParams]);
-  const filters = parseFilters(route, query);
-  if (!filters) return null;
-  const [type, location] = await Promise.all([
-    getPropertyType(filters.type),
-    resolveLocation(filters.province, filters.canton, filters.sector),
-  ]);
-  if (!type || !location) return null;
-  if (filters.sector && !location.sector) filters.sector = undefined;
-
-  const operation = OPERATION_SLUGS[filters.operation];
-  const where = location.canton
-    ? `${location.canton.name}, ${location.province!.name}`
-    : (location.province?.name ?? "Ecuador");
-  const title = `${type.name} en ${OPERATION_LABEL[operation]} en ${location.sector ? `${location.sector.name}, ` : ""}${where}`;
-  return { filters, type, location, operation, title };
+  return resolveSearch(route, query);
 }
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
@@ -46,16 +33,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 export default async function SearchPage(props: Props) {
   const data = await load(props);
   if (!data) notFound();
-  const { filters, type, location, operation, title } = data;
-
-  const ctx = {
-    operation,
-    typeId: type.id,
-    typeSlug: type.slug,
-    provinceId: location.province?.id,
-    cantonId: location.canton?.id,
-    sectorId: location.sector?.id,
-  };
+  const { filters, type, location, operation, title, ctx } = data;
 
   const [result, mapPoints, cantons, sectors, zones] = await Promise.all([
     searchListings(filters, ctx),
@@ -123,6 +101,7 @@ export default async function SearchPage(props: Props) {
           page={filters.page}
           pages={result.pages}
           mapPoints={mapPoints}
+          title={title}
         />
       </div>
     </div>

@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { BadgeCheck, Bath, BedDouble, MapPin, Ruler } from "lucide-react";
+import { CompareButton } from "@/components/property/compare-button";
 import { FavoriteButton } from "@/components/property/favorite-button";
 import { provinceName } from "@/lib/ecuador";
 import { formatArea, formatPlace, formatUSD, monthlyPayment } from "@/lib/format";
@@ -9,7 +10,11 @@ import { PROPERTY_TYPES } from "@/lib/property-types";
 
 export function PropertyCard({ listing }: { listing: ListingCard }) {
   const typeLabel = PROPERTY_TYPES.find((t) => t.slug === listing.type)?.singular;
+  // En favoritos o el comparador un aviso puede haberse vendido o despublicado.
+  const status = listing.status ?? "PUBLICADO";
+  const reachable = ["PUBLICADO", "RESERVADO", "VENDIDO", "ALQUILADO"].includes(status);
   const href = `/inmueble/${listing.slug}`;
+  const overlay = status === "PUBLICADO" ? null : status === "RESERVADO" ? "Reservado" : status === "VENDIDO" ? "Vendido" : status === "ALQUILADO" ? "Alquilado" : "Ya no disponible";
   const credit = listing.directCredit;
   const quota = credit
     ? monthlyPayment(listing.price * (1 - credit.downPayment), credit.annualRate, credit.months)
@@ -39,7 +44,14 @@ export function PropertyCard({ listing }: { listing: ListingCard }) {
           )}
         </div>
 
+        {overlay && (
+          <div className="absolute inset-0 grid place-items-center bg-black/55">
+            <span className="rounded-full bg-white px-4 py-1.5 text-sm font-bold text-brand-black">{overlay}</span>
+          </div>
+        )}
+
         <FavoriteButton propertyId={listing.id} className="absolute top-3 right-3" />
+        <CompareButton propertyId={listing.id} className="absolute top-14 right-3" />
 
         <div className="absolute bottom-3 left-3">
           <span className="rounded-lg bg-brand-orange px-3 py-1.5 font-display text-lg font-bold text-white shadow-lg">
@@ -50,7 +62,7 @@ export function PropertyCard({ listing }: { listing: ListingCard }) {
 
       <div className="flex flex-1 flex-col gap-3 p-5">
         <h3 className="line-clamp-2 text-base leading-snug font-semibold text-foreground">
-          <Link href={href} className="after:absolute after:inset-0">
+          <Link href={href} className={reachable ? "after:absolute after:inset-0" : "pointer-events-none"} aria-disabled={!reachable || undefined}>
             {listing.title}
           </Link>
         </h3>

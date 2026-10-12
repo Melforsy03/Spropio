@@ -11,6 +11,7 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/s
 import type { ListingCard, MapPoint } from "@/lib/queries/listings";
 import { SORTS, activeFilterCount, filtersToUrl, type SortKey } from "@/lib/search/filters";
 import { cn } from "@/lib/utils";
+import { SaveSearchButton } from "./save-search";
 
 // MapLibre usa window: se carga solo en el navegador.
 const ResultsMap = dynamic(() => import("./results-map").then((m) => m.ResultsMap), {
@@ -24,6 +25,8 @@ type SearchResultsProps = FiltersPanelProps & {
   page: number;
   pages: number;
   mapPoints: MapPoint[] | null;
+  /** Título de la búsqueda (nombre por defecto de la alerta). */
+  title: string;
 };
 
 function Pagination({ page, pages, href }: { page: number; pages: number; href: (p: number) => string }) {
@@ -50,7 +53,7 @@ function Pagination({ page, pages, href }: { page: number; pages: number; href: 
   );
 }
 
-export function SearchResults({ items, total, page, pages, mapPoints, ...panel }: SearchResultsProps) {
+export function SearchResults({ items, total, page, pages, mapPoints, title, ...panel }: SearchResultsProps) {
   const { filters } = panel;
   const router = useRouter();
   const [, startTransition] = useTransition();
@@ -116,6 +119,8 @@ export function SearchResults({ items, total, page, pages, mapPoints, ...panel }
           </button>
         ))}
       </div>
+
+      <SaveSearchButton title={title} />
 
       {filters.bbox && (
         <button
