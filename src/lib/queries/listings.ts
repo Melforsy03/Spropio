@@ -86,6 +86,17 @@ function toCard(p: CardRow): ListingCard {
   };
 }
 
+/** Tarjetas de avisos visibles con un filtro libre (perfil del anunciante, inmobiliaria…). */
+export async function getListingCards(where: Prisma.PropertyWhereInput, take = 24): Promise<ListingCard[]> {
+  const rows = await db.property.findMany({
+    where: { ...where, status: "PUBLICADO" },
+    orderBy: [{ featuredLevel: "desc" }, { publishedAt: "desc" }],
+    take,
+    include: cardInclude,
+  });
+  return rows.map(toCard);
+}
+
 export async function getFeaturedListings(limit = 6): Promise<ListingCard[]> {
   const rows = await db.property.findMany({
     where: {
@@ -243,7 +254,7 @@ export async function getPropertyBySlug(slug: string) {
       sector: { select: { slug: true, name: true } },
       media: { orderBy: [{ isCover: "desc" }, { sortOrder: "asc" }] },
       amenities: { orderBy: { name: "asc" } },
-      publisher: { select: { id: true, fullName: true, phone: true, whatsapp: true, avatarUrl: true, verified: true } },
+      publisher: { select: { id: true, fullName: true, phone: true, whatsapp: true, avatarUrl: true, verified: true, role: true } },
       agency: { select: { name: true, slug: true, logoUrl: true, phone: true, whatsapp: true, verified: true } },
       project: { select: { slug: true, name: true } },
     },

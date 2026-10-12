@@ -1,6 +1,7 @@
 import { BadgeCheck, Search } from "lucide-react";
 import { PageHeader } from "@/components/admin/page-header";
 import { Pagination } from "@/components/admin/pagination";
+import { AssignPlan } from "@/components/admin/assign-plan";
 import { UserRowActions } from "@/components/admin/user-row-actions";
 import { requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -26,16 +27,23 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   if (sp.estado === "suspendidos") where.active = false;
   if (q) where.OR = [{ email: { contains: q, mode: "insensitive" } }, { fullName: { contains: q, mode: "insensitive" } }, { phone: { contains: q } }];
 
-  const [total, users, byRole] = await Promise.all([
+  const now = new Date();
+  const [total, users, byRole, plans] = await Promise.all([
     db.profile.count({ where }),
     db.profile.findMany({
       where,
       orderBy: { createdAt: "desc" },
       skip: (page - 1) * PAGE,
       take: PAGE,
-      select: { id: true, email: true, fullName: true, phone: true, role: true, active: true, verified: true, createdAt: true, _count: { select: { properties: true } } },
+      select: {
+        id: true, email: true, fullName: true, phone: true, role: true, active: true, verified: true, createdAt: true,
+        _count: { select: { properties: true } },
+        subscriptions: { where: { status: "ACTIVA", OR: [{ endsAt: null }, { endsAt: { gt: now } }] }, take: 1, select: { endsAt: true, plan: { select: { slug: true, name: true } } } },
+        agency: { select: { name: true, subscriptions: { where: { status: "ACTIVA", OR: [{ endsAt: null }, { endsAt: { gt: now } }] }, take: 1, select: { endsAt: true, plan: { select: { slug: true, name: true } } } } } },
+      },
     }),
     db.profile.groupBy({ by: ["role"], _count: true }),
+    db.plan.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" }, select: { slug: true, name: true } }),
   ]);
   const counts = Object.fromEntries(byRole.map((r) => [r.role, r._count])) as Partial<Record<Role, number>>;
 
@@ -79,11 +87,12 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       </form>
 
       <div className="overflow-x-auto rounded-2xl border border-border bg-white">
-        <table className="w-full min-w-[860px] text-sm">
+        <table className="w-full min-w-[980px] text-sm">
           <thead className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
             <tr>
               <th className="px-4 py-3 font-medium">Usuario</th>
               <th className="px-4 py-3 font-medium">Rol</th>
+              <th className="px-4 py-3 font-medium">Plan</th>
               <th className="px-4 py-3 text-right font-medium">Avisos</th>
               <th className="px-4 py-3 font-medium">Registro</th>
               <th className="px-4 py-3 text-right font-medium">Acciones</th>
@@ -103,10 +112,30 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                     {u.phone && ` · ${u.phone}`}
                   </p>
                 </td>
-                <td className="px-4 py-3">{ROLE[u.role]}</td>
+                <td className="px-4 py-3">
+                  {ROLE[u.role]}
+                  {u.agency && <p className="text-xs text-muted-foreground">{u.agency.name}</p>}
+                </td>
+                <td className="px-4 py-3 whitespace-nowrap">
+                  {(() => {
+                    const sub = u.subscriptions[0] ?? u.agency?.subscriptions[0];
+                    return sub ? (
+                      <>
+                        <span className="font-medium">{sub.plan.name}</span>
+                        {sub.endsAt && <p className="text-xs text-muted-foreground">hasta {formatDate(sub.endsAt)}</p>}
+                      </>
+                    ) : (
+                      <span className="text-muted-foreground">Gratis</span>
+                    );
+                  })()}
+                </td>
                 <td className="px-4 py-3 text-right tabular-nums">{u._count.properties}</td>
                 <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">{formatDate(u.createdAt)}</td>
                 <td className="px-4 py-3">
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                  {!["SUPERADMIN", "ADMIN", "ASESOR", "CLIENTE"].includes(u.role) && (
+                    <AssignPlan userId={u.id} name={u.fullName ?? u.email} current={(u.subscriptions[0] ?? u.agency?.subscriptions[0])?.plan.slug ?? "gratis"} plans={plans} />
+                  )}
                   <UserRowActions
                     id={u.id}
                     name={u.fullName ?? u.email}
@@ -117,12 +146,13 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                     canChangeRole={me.role === "SUPERADMIN"}
                     canSuspend={me.role === "SUPERADMIN" || !["SUPERADMIN", "ADMIN", "ASESOR"].includes(u.role)}
                   />
+                  </div>
                 </td>
               </tr>
             ))}
             {users.length === 0 && (
               <tr>
-                <td colSpan={5} className="p-10 text-center text-muted-foreground">
+                <td colSpan={6} className="p-10 text-center text-muted-foreground">
                   Sin resultados.
                 </td>
               </tr>

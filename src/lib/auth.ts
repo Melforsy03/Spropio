@@ -32,6 +32,7 @@ const userSelect = {
   role: true,
   active: true,
   agencyId: true,
+  agencyRole: true,
 } as const;
 
 export type CurrentUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;

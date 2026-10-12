@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { BadgeCheck, Eye, Loader2, MoreHorizontal, Pause, Pencil, Play, Star, Trash2, XCircle } from "lucide-react";
 import { deleteProperty, setPropertyFeatured, setPropertyStatus, setPropertyVerified } from "@/app/admin/propiedades/actions";
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
+import { useAction } from "@/components/admin/use-action";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,9 +18,8 @@ import type { FeaturedLevel, ListingStatus } from "@/generated/prisma/enums";
 type Props = { id: string; slug: string; title: string; status: ListingStatus; featuredLevel: FeaturedLevel; verified: boolean };
 
 export function PropertyRowActions({ id, slug, title, status, featuredLevel, verified }: Props) {
-  const [pending, startTransition] = useTransition();
+  const { pending, error, run } = useAction();
   const [dialog, setDialog] = useState<"delete" | "reject" | null>(null);
-  const run = (fn: () => Promise<unknown>) => startTransition(async () => void (await fn()));
   const visible = ["PUBLICADO", "RESERVADO", "VENDIDO", "ALQUILADO"].includes(status);
 
   return (
@@ -70,6 +70,11 @@ export function PropertyRowActions({ id, slug, title, status, featuredLevel, ver
         </DropdownMenuContent>
       </DropdownMenu>
 
+      {error && (
+        <p role="alert" className="absolute right-0 z-20 mt-1 max-w-64 rounded-lg bg-destructive px-3 py-2 text-xs text-white shadow-lg">
+          {error}
+        </p>
+      )}
       <ConfirmDialog
         open={dialog === "delete"}
         onOpenChange={(o) => !o && setDialog(null)}

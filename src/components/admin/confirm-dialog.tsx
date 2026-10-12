@@ -11,6 +11,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
 
 /**
@@ -34,7 +35,7 @@ export function ConfirmDialog({
   confirmLabel?: string;
   destructive?: boolean;
   reasonLabel?: string;
-  onConfirm: (reason?: string) => Promise<void> | void;
+  onConfirm: (reason?: string) => Promise<ActionResult | void> | ActionResult | void;
 }) {
   const [pending, startTransition] = useTransition();
   const [reason, setReason] = useState("");
@@ -77,7 +78,11 @@ export function ConfirmDialog({
             onClick={() =>
               startTransition(async () => {
                 try {
-                  await onConfirm(reasonLabel ? reason : undefined);
+                  const r = await onConfirm(reasonLabel ? reason : undefined);
+                  if (r && r.error) {
+                    setError(r.error);
+                    return;
+                  }
                   onOpenChange(false);
                   setReason("");
                 } catch (e) {

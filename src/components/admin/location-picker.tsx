@@ -36,7 +36,11 @@ export function LocationPicker({ value, onChange, center }: Props) {
     map.getCanvas().style.cursor = "crosshair";
     map.on("click", (e) => onChangeRef.current({ lat: +e.lngLat.lat.toFixed(6), lng: +e.lngLat.lng.toFixed(6) }));
     mapRef.current = map;
+    // El asistente oculta los pasos con `hidden`: al mostrarse, el mapa debe recalcular su tamaño.
+    const ro = new ResizeObserver(() => map.resize());
+    ro.observe(ref.current);
     return () => {
+      ro.disconnect();
       map.remove();
       mapRef.current = null;
       markerRef.current = null;

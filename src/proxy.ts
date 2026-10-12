@@ -4,7 +4,7 @@ import { createServerClient } from "@supabase/ssr";
 // Refresca la sesión de Supabase en cada navegación y hace la comprobación optimista
 // de "hay sesión" en las áreas privadas. Los permisos por rol se validan en el servidor
 // (src/lib/auth.ts), nunca solo aquí.
-const PRIVATE = ["/admin", "/cuenta"];
+const PRIVATE = ["/admin", "/cuenta", "/panel"];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -37,5 +37,5 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // Todo salvo estáticos, imágenes y el endpoint de estadísticas.
-  matcher: ["/((?!_next/static|_next/image|vendor/|demo/|brand/|api/track|favicon.ico|icon.svg|apple-icon.png|.*\\.(?:svg|png|jpg|jpeg|webp|avif|ico|mjs)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|vendor/|demo/|brand/|api/track|api/cron|favicon.ico|icon.svg|apple-icon.png|.*\\.(?:svg|png|jpg|jpeg|webp|avif|ico|mjs)$).*)"],
 };

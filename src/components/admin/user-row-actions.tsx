@@ -1,27 +1,18 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { setUserActive, setUserRole, setUserVerified } from "@/app/admin/usuarios/actions";
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
+import { useAction } from "@/components/admin/use-action";
 import { ROLE } from "@/lib/labels";
 import { Role } from "@/generated/prisma/enums";
 
 type Props = { id: string; name: string; role: Role; active: boolean; verified: boolean; canChangeRole: boolean; canSuspend: boolean; isSelf: boolean };
 
 export function UserRowActions({ id, name, role, active, verified, canChangeRole, canSuspend, isSelf }: Props) {
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string>();
+  const { pending, error, run } = useAction();
   const [confirm, setConfirm] = useState<Role | "suspend" | null>(null);
-  const run = (fn: () => Promise<void>) =>
-    startTransition(async () => {
-      setError(undefined);
-      try {
-        await fn();
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Error");
-      }
-    });
 
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">

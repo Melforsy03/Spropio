@@ -2,6 +2,8 @@
 
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { propertyCode } from "@/lib/labels";
+import { notify } from "@/lib/notifications";
 import { recordStat } from "@/lib/stats";
 
 const phoneEc = /^(\+?593|0)?9\d{8}$|^(\+?593|0)?[2-7]\d{7}$/;
@@ -67,7 +69,7 @@ export async function submitLead(_prev: LeadFormState, form: FormData): Promise<
 
   const d = parsed.data;
   const property = d.propertyId
-    ? await db.property.findFirst({ where: { id: d.propertyId, status: "PUBLICADO" }, select: { id: true, publisherId: true } })
+    ? await db.property.findFirst({ where: { id: d.propertyId, status: "PUBLICADO" }, select: { id: true, code: true, publisherId: true } })
     : null;
   const project = d.projectId
     ? await db.project.findFirst({ where: { id: d.projectId, published: true }, select: { id: true } })
@@ -82,7 +84,7 @@ export async function submitLead(_prev: LeadFormState, form: FormData): Promise<
     .filter(Boolean)
     .join("\n");
 
-  await db.lead.create({
+  const lead = await db.lead.create({
     data: {
       name: d.name,
       email: d.email || null,
@@ -97,7 +99,15 @@ export async function submitLead(_prev: LeadFormState, form: FormData): Promise<
       activities: d.wantsVisit ? { create: { type: "NOTA", content: "El cliente solicitó agendar una visita desde la web." } } : undefined,
     },
   });
-  if (property) await recordStat(property.id, "contact");
+  if (property) {
+    await recordStat(property.id, "contact");
+    await notify(property.publisherId, {
+      type: "lead.new",
+      title: `Nueva consulta de ${d.name}`,
+      body: `Aviso ${propertyCode(property.code)}${d.wantsVisit ? " · quiere agendar una visita" : ""}`,
+      url: `/panel/consultas/${lead.id}`,
+    });
+  }
 
   return {
     ok: true,

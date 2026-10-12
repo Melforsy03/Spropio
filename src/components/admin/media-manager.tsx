@@ -14,7 +14,7 @@ type Upload = { name: string; status: "procesando" | "subiendo" | "listo" | "err
 const MAX_FILES = 40;
 const ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif";
 
-export function MediaManager({ propertyId, media }: { propertyId: string; media: Media[] }) {
+export function MediaManager({ propertyId, media, maxPhotos = MAX_FILES }: { propertyId: string; media: Media[]; maxPhotos?: number }) {
   const [items, setItems] = useState(media);
   const [prevMedia, setPrevMedia] = useState(media);
   const [uploads, setUploads] = useState<Upload[]>([]);
@@ -37,8 +37,8 @@ export function MediaManager({ propertyId, media }: { propertyId: string; media:
     setError(undefined);
     const files = [...fileList].filter((f) => f.type.startsWith("image/"));
     if (!files.length) return;
-    if (items.length + files.length > MAX_FILES) {
-      setError(`Máximo ${MAX_FILES} fotos por inmueble.`);
+    if (items.length + files.length > maxPhotos) {
+      setError(`Máximo ${maxPhotos} fotos por aviso (te quedan ${Math.max(0, maxPhotos - items.length)}).`);
       return;
     }
     setUploads(files.map((f) => ({ name: f.name, status: "procesando" })));
@@ -68,10 +68,11 @@ export function MediaManager({ propertyId, media }: { propertyId: string; media:
 
     if (done.length) {
       startTransition(async () => {
-        try {
-          await addPropertyMedia(propertyId, done.sort((a, b) => a.i - b.i).map(({ path, width, height }) => ({ path, width, height })));
-        } catch (e) {
-          setError(e instanceof Error ? e.message : "No se pudieron registrar las fotos.");
+        const r = await addPropertyMedia(propertyId, done.sort((a, b) => a.i - b.i).map(({ path, width, height }) => ({ path, width, height })));
+        if (r.error) {
+          setError(r.error);
+          // El registro falló: se borran los archivos ya subidos para no dejar huérfanos.
+          await supabase.storage.from("media").remove(done.map((d) => d.path));
         }
       });
     }
@@ -80,7 +81,10 @@ export function MediaManager({ propertyId, media }: { propertyId: string; media:
 
   const persistOrder = (next: Media[]) => {
     setItems(next);
-    startTransition(() => reorderPropertyMedia(propertyId, next.map((m) => m.id)));
+    startTransition(async () => {
+      const r = await reorderPropertyMedia(propertyId, next.map((m) => m.id));
+      if (r.error) setError(r.error);
+    });
   };
 
   const move = (from: number, to: number) => {
@@ -214,7 +218,10 @@ export function MediaManager({ propertyId, media }: { propertyId: string; media:
                         label="Usar como portada"
                         onClick={() => {
                           setItems(items.map((x) => ({ ...x, isCover: x.id === m.id })));
-                          startTransition(() => setPropertyCover(propertyId, m.id));
+                          startTransition(async () => {
+                            const r = await setPropertyCover(propertyId, m.id);
+                            if (r.error) setError(r.error);
+                          });
                         }}
                       >
                         <Star className="size-3.5" />
@@ -226,7 +233,10 @@ export function MediaManager({ propertyId, media }: { propertyId: string; media:
                       onClick={() => {
                         if (!confirm("¿Eliminar esta foto?")) return;
                         setItems(items.filter((x) => x.id !== m.id));
-                        startTransition(() => deletePropertyMedia(propertyId, m.id));
+                        startTransition(async () => {
+                          const r = await deletePropertyMedia(propertyId, m.id);
+                          if (r.error) setError(r.error);
+                        });
                       }}
                     >
                       <Trash2 className="size-3.5" />

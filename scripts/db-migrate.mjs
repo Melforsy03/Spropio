@@ -67,6 +67,8 @@ for (const name of dirs) {
   const id = randomUUID();
   try {
     await client.query("BEGIN");
+    // Si otra conexión (p. ej. la API de Storage) retiene un bloqueo, fallar en vez de colgarse.
+    await client.query("SET LOCAL lock_timeout = '20s'");
     await client.query(sql);
     await client.query(
       `INSERT INTO "_prisma_migrations" (id, checksum, migration_name, finished_at, applied_steps_count)

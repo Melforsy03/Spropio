@@ -362,7 +362,16 @@ Ingresos adicionales: destacar aviso individual, banners publicitarios, servicio
   - [x] Moderación: cola de avisos con alertas de calidad, aprobar/rechazar con motivo, denuncias
   - [x] CRM: Kanban arrastrable, ficha del lead (notas, llamadas, WhatsApp, visitas), asignación a asesores, CSV
   - [x] Usuarios (roles, verificación, suspensión), Configuración editable y Auditoría
-- [ ] Fase 4 — Panel del anunciante (siguiente)
+- [x] **Fase 4 — Panel del anunciante**
+  - [x] Asistente de publicación en 7 pasos (con mapa, fotos y lista de comprobación) y edición por pasos
+  - [x] Gestión de avisos: pausar, reactivar, renovar, reservado/vendido, destacar según plan, eliminar
+  - [x] Cupos por plan (avisos activos, fotos, destacados, agentes); activación manual de planes desde el admin
+  - [x] Resumen con estadísticas de 30 días y tasa de contacto por aviso
+  - [x] Consultas (mini CRM) con WhatsApp directo, estados, notas y visitas
+  - [x] Notificaciones en el panel (moderación, consultas, planes, vencimientos)
+  - [x] Perfil público del anunciante, inmobiliaria con RUC y logo, equipo de agentes
+  - [x] Página `/publicar` con planes; vencimiento automático de avisos (cron diario)
+- [ ] Fase 5 — Cuenta del cliente (siguiente)
 
 > **Mapas:** se usa MapLibre con teselas gratuitas de OpenFreeMap (sin API key ni costo). Google Maps se puede
 > incorporar más adelante para el autocompletado de direcciones al publicar.

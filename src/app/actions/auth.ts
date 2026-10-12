@@ -89,7 +89,7 @@ export async function signIn(_prev: AuthFormState, form: FormData): Promise<Auth
   const next = safeNext(form.get("next"));
   if (next) redirect(next);
   const user = await getCurrentUser();
-  redirect(user && isStaff(user.role) ? "/admin" : "/cuenta");
+  redirect(user && isStaff(user.role) ? "/admin" : user && ["PROPIETARIO", "AGENTE", "INMOBILIARIA"].includes(user.role) ? "/panel" : "/cuenta");
 }
 
 // ─────────────────────────── Registro ───────────────────────────
@@ -130,7 +130,7 @@ export async function signUp(_prev: AuthFormState, form: FormData): Promise<Auth
   const d = parsed.data;
 
   const supabase = await createSupabaseServer();
-  const next = safeNext(form.get("next")) || "/cuenta";
+  const next = safeNext(form.get("next")) || (d.intent === "CLIENTE" ? "/cuenta" : "/panel");
   const { data, error } = await supabase.auth.signUp({
     email: d.email,
     password: d.password,

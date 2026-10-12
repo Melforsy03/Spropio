@@ -4,6 +4,7 @@ import { Bell, Heart, KeyRound, LayoutDashboard, LogOut, Megaphone } from "lucid
 import { signOut } from "@/app/actions/auth";
 import { NewPasswordForm } from "@/components/auth/reset-forms";
 import { ProfileForm } from "@/components/auth/profile-form";
+import { isAdvertiser } from "@/lib/advertiser";
 import { isStaff, requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { ROLE } from "@/lib/labels";
@@ -13,7 +14,6 @@ export const metadata: Metadata = { title: "Mi cuenta", robots: { index: false }
 const SOON = [
   { icon: Heart, title: "Favoritos", text: "Tus inmuebles guardados en todos tus dispositivos." },
   { icon: Bell, title: "Alertas", text: "Avisos nuevos que coinciden con tus búsquedas." },
-  { icon: Megaphone, title: "Mis avisos", text: "Publica y gestiona tus propiedades." },
 ];
 
 export default async function AccountPage() {
@@ -42,6 +42,13 @@ export default async function AccountPage() {
       </div>
 
       <div className="mt-8 grid gap-4 sm:grid-cols-3">
+        <Link href="/panel" className="rounded-2xl border border-brand-orange bg-brand-orange-soft p-5 transition hover:shadow-md">
+          <Megaphone className="size-5 text-brand-orange" />
+          <p className="mt-3 font-semibold">{isAdvertiser(user.role) ? "Mi panel de anunciante" : "Publicar un aviso"}</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {isAdvertiser(user.role) ? "Tus avisos, consultas y estadísticas." : "Vende o alquila tu propiedad. El primer aviso es gratis."}
+          </p>
+        </Link>
         {SOON.map(({ icon: Icon, title, text }) => (
           <div key={title} className="rounded-2xl border border-border bg-white p-5">
             <Icon className="size-5 text-brand-orange" />

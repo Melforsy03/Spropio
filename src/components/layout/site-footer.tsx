@@ -19,8 +19,8 @@ const COLUMNS = [
     title: "Anunciantes",
     links: [
       { href: "/publicar", label: "Publica gratis" },
-      { href: "/planes", label: "Planes para inmobiliarias" },
-      { href: "/anunciante", label: "Panel del anunciante" },
+      { href: "/publicar#planes", label: "Planes para inmobiliarias" },
+      { href: "/panel", label: "Panel del anunciante" },
       { href: "/verificacion", label: "Sello Verificado" },
     ],
   },

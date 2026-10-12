@@ -21,9 +21,9 @@ function loadWatermark() {
 
 export type ProcessedImage = { blob: Blob; width: number; height: number };
 
-export async function processImage(file: File, withWatermark: boolean): Promise<ProcessedImage> {
+export async function processImage(file: File, withWatermark: boolean, maxSide = MAX_SIDE): Promise<ProcessedImage> {
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
   const width = Math.round(bitmap.width * scale);
   const height = Math.round(bitmap.height * scale);
 

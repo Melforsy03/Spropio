@@ -1,29 +1,38 @@
 "use server";
 
+import { attempt, type ActionResult } from "@/lib/action-result";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { STAFF_ROLES, assertRole, audit, isAdmin, type CurrentUser } from "@/lib/auth";
+import { STAFF_ROLES, assertRole, audit, getCurrentUser, isAdmin, type CurrentUser } from "@/lib/auth";
+import { leadScope } from "@/lib/advertiser";
 import { db } from "@/lib/db";
 import { ActivityType, LeadSource, LeadStatus, VisitStatus } from "@/generated/prisma/enums";
 import { LEAD_STATUS } from "@/lib/labels";
 
-/** Un asesor solo puede tocar los leads que tiene asignados; admin y superadmin, todos. */
+/**
+ * Admin y superadmin: todos los leads. Asesor: los asignados. Anunciante: los de sus avisos
+ * (o los de su inmobiliaria si la administra).
+ */
 async function guardLead(leadId: string): Promise<CurrentUser> {
-  const user = await assertRole(STAFF_ROLES);
-  if (!isAdmin(user.role)) {
-    const lead = await db.lead.findUnique({ where: { id: leadId }, select: { assigneeId: true } });
-    if (lead?.assigneeId !== user.id) throw new Error("Este lead no está asignado a ti.");
-  }
+  const user = await getCurrentUser();
+  if (!user) throw new Error("Tu sesión expiró. Vuelve a ingresar.");
+  if (isAdmin(user.role)) return user;
+  const lead = await db.lead.findFirst({
+    where: { id: leadId, OR: [{ assigneeId: user.id }, leadScope(user)] },
+    select: { id: true },
+  });
+  if (!lead) throw new Error("No tienes acceso a esta consulta.");
   return user;
 }
 
 function refresh(leadId?: string) {
   revalidatePath("/admin/leads");
+  revalidatePath("/panel", "layout");
   if (leadId) revalidatePath(`/admin/leads/${leadId}`);
   revalidatePath("/admin");
 }
 
-export async function setLeadStatus(leadId: string, status: LeadStatus, lostReason?: string) {
+async function _setLeadStatus(leadId: string, status: LeadStatus, lostReason?: string) {
   const user = await guardLead(leadId);
   z.enum(LeadStatus).parse(status);
   const prev = await db.lead.findUnique({ where: { id: leadId }, select: { status: true } });
@@ -45,7 +54,7 @@ export async function setLeadStatus(leadId: string, status: LeadStatus, lostReas
   refresh(leadId);
 }
 
-export async function assignLead(leadId: string, assigneeId: string | null) {
+async function _assignLead(leadId: string, assigneeId: string | null) {
   const user = await assertRole(["SUPERADMIN", "ADMIN"]);
   if (assigneeId) {
     const a = await db.profile.findUnique({ where: { id: assigneeId }, select: { role: true, fullName: true, email: true } });
@@ -117,7 +126,7 @@ export async function scheduleVisit(leadId: string, _prev: ActivityFormState, fo
   }
 }
 
-export async function setVisitStatus(visitId: string, status: VisitStatus) {
+async function _setVisitStatus(visitId: string, status: VisitStatus) {
   const visit = await db.visit.findUnique({ where: { id: visitId }, select: { leadId: true } });
   if (!visit?.leadId) throw new Error("Visita no encontrada.");
   const user = await guardLead(visit.leadId);
@@ -172,4 +181,16 @@ export async function createManualLead(_prev: ActivityFormState & { id?: string 
   } catch (e) {
     return { error: e instanceof Error ? e.message : "No se pudo crear." };
   }
+}
+
+export async function setLeadStatus(leadId: string, status: LeadStatus, lostReason?: string): Promise<ActionResult> {
+  return attempt(() => _setLeadStatus(leadId, status, lostReason));
+}
+
+export async function assignLead(leadId: string, assigneeId: string | null): Promise<ActionResult> {
+  return attempt(() => _assignLead(leadId, assigneeId));
+}
+
+export async function setVisitStatus(visitId: string, status: VisitStatus): Promise<ActionResult> {
+  return attempt(() => _setVisitStatus(visitId, status));
 }

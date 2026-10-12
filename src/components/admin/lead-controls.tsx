@@ -4,6 +4,7 @@ import { useActionState, useRef, useState, useTransition } from "react";
 import { Loader2 } from "lucide-react";
 import { addLeadActivity, assignLead, scheduleVisit, setLeadStatus, setVisitStatus, type ActivityFormState } from "@/app/admin/leads/actions";
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
+import { useAction } from "@/components/admin/use-action";
 import { inputClass, textareaClass } from "@/components/forms/field";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { LEAD_STATUS, VISIT_STATUS } from "@/lib/labels";
@@ -26,11 +27,8 @@ export function LeadStatusSelect({ leadId, status }: { leadId: string; status: L
             if (s === "CERRADO_PERDIDO") return setLost(true);
             setError(undefined);
             startTransition(async () => {
-              try {
-                await setLeadStatus(leadId, s);
-              } catch (err) {
-                setError(err instanceof Error ? err.message : "Error");
-              }
+              const r = await setLeadStatus(leadId, s);
+              if (r.error) setError(r.error);
             });
           }}
           className={inputClass}
@@ -58,13 +56,15 @@ export function LeadStatusSelect({ leadId, status }: { leadId: string; status: L
 }
 
 export function AssigneeSelect({ leadId, assigneeId, staff }: { leadId: string; assigneeId: string | null; staff: { id: string; fullName: string | null; email: string }[] }) {
-  const [pending, startTransition] = useTransition();
+  const { pending, error, run } = useAction();
   return (
+    <>
+    {error && <p className="mb-1 text-xs text-destructive">{error}</p>}
     <select
       aria-label="Asesor asignado"
       value={assigneeId ?? ""}
       disabled={pending}
-      onChange={(e) => startTransition(() => assignLead(leadId, e.target.value || null))}
+      onChange={(e) => run(() => assignLead(leadId, e.target.value || null))}
       className={inputClass}
     >
       <option value="">Sin asignar</option>
@@ -74,6 +74,7 @@ export function AssigneeSelect({ leadId, assigneeId, staff }: { leadId: string; 
         </option>
       ))}
     </select>
+    </>
   );
 }
 
@@ -137,13 +138,13 @@ export function VisitForm({ leadId }: { leadId: string }) {
 }
 
 export function VisitStatusSelect({ visitId, status }: { visitId: string; status: VisitStatus }) {
-  const [pending, startTransition] = useTransition();
+  const { pending, run } = useAction();
   return (
     <select
       aria-label="Estado de la visita"
       value={status}
       disabled={pending}
-      onChange={(e) => startTransition(() => setVisitStatus(visitId, e.target.value as VisitStatus))}
+      onChange={(e) => run(() => setVisitStatus(visitId, e.target.value as VisitStatus))}
       className="h-8 rounded-lg border border-border bg-white px-2 text-xs"
     >
       {Object.values(VisitStatus).map((s) => (

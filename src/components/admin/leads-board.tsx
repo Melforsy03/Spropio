@@ -31,11 +31,8 @@ export function LeadsBoard({ leads }: { leads: BoardLead[] }) {
     setError(undefined);
     startTransition(async () => {
       applyMove({ id, status });
-      try {
-        await setLeadStatus(id, status);
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "No se pudo mover el lead.");
-      }
+      const r = await setLeadStatus(id, status);
+      if (r.error) setError(r.error);
     });
   };
 
@@ -136,10 +133,7 @@ export function LeadsBoard({ leads }: { leads: BoardLead[] }) {
         reasonLabel="¿Por qué se perdió?"
         confirmLabel="Marcar perdido"
         destructive
-        onConfirm={async (reason) => {
-          const id = lost!;
-          await setLeadStatus(id, "CERRADO_PERDIDO", reason);
-        }}
+        onConfirm={(reason) => setLeadStatus(lost!, "CERRADO_PERDIDO", reason)}
       />
     </>
   );

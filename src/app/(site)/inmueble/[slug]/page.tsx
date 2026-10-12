@@ -309,7 +309,8 @@ export default async function PropertyPage({ params }: Props) {
                 name: publisherName,
                 logoUrl: p.agency?.logoUrl ?? p.publisher.avatarUrl,
                 verified: p.agency?.verified ?? p.publisher.verified,
-                subtitle: p.agency ? "Inmobiliaria" : "Dueño directo",
+                subtitle: p.agency ? "Inmobiliaria" : p.publisher.role === "PROPIETARIO" ? "Dueño directo" : p.publisher.role === "AGENTE" ? "Agente inmobiliario" : "Spropio",
+                href: p.agency ? `/inmobiliaria/${p.agency.slug}` : `/anunciante/${p.publisher.id}`,
               }}
               whatsapp={whatsapp}
               phone={phone}

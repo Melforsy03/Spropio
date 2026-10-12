@@ -1,9 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { usePathname } from "next/navigation";
 import {
+  Bell,
   Building2,
+  CreditCard,
+  Home,
+  Inbox,
+  PlusCircle,
+  UserRound,
+  Users,
   ExternalLink,
   LayoutDashboard,
   LogOut,
@@ -19,9 +27,25 @@ import { Logo } from "@/components/brand/logo";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
-type NavKey = "dashboard" | "propiedades" | "moderacion" | "leads" | "usuarios" | "configuracion" | "auditoria";
+type NavKey =
+  | "dashboard" | "propiedades" | "moderacion" | "leads" | "usuarios" | "configuracion" | "auditoria"
+  | "resumen" | "avisos" | "publicar" | "consultas" | "notificaciones" | "perfil" | "plan" | "equipo";
 
-const NAV: { key: NavKey; href: string; label: string; icon: typeof Building2; badge?: "moderation" | "leads" }[] = [
+type NavItem = { key: NavKey; href: string; label: string; icon: typeof Building2; badge?: "moderation" | "leads" | "notifications" };
+
+// Panel del anunciante (/panel). Los íconos viven aquí porque no se pueden pasar desde el servidor.
+const PANEL_NAV: NavItem[] = [
+  { key: "resumen", href: "/panel", label: "Resumen", icon: Home },
+  { key: "avisos", href: "/panel/avisos", label: "Mis avisos", icon: Building2 },
+  { key: "publicar", href: "/panel/avisos/nuevo", label: "Publicar aviso", icon: PlusCircle },
+  { key: "consultas", href: "/panel/consultas", label: "Consultas", icon: Inbox, badge: "leads" },
+  { key: "notificaciones", href: "/panel/notificaciones", label: "Notificaciones", icon: Bell, badge: "notifications" },
+  { key: "perfil", href: "/panel/perfil", label: "Perfil público", icon: UserRound },
+  { key: "equipo", href: "/panel/equipo", label: "Equipo", icon: Users },
+  { key: "plan", href: "/panel/plan", label: "Mi plan", icon: CreditCard },
+];
+
+const ADMIN_NAV: NavItem[] = [
   { key: "dashboard", href: "/admin", label: "Dashboard", icon: LayoutDashboard },
   { key: "propiedades", href: "/admin/propiedades", label: "Propiedades", icon: Building2 },
   { key: "moderacion", href: "/admin/moderacion", label: "Moderación", icon: ShieldCheck, badge: "moderation" },
@@ -32,19 +56,26 @@ const NAV: { key: NavKey; href: string; label: string; icon: typeof Building2; b
 ];
 
 export type AdminShellProps = {
+  variant?: "admin" | "panel";
   user: { name: string; email: string; roleLabel: string };
   allowed: NavKey[];
-  counts: { moderation: number; leads: number };
+  counts: Partial<Record<"moderation" | "leads" | "notifications", number>>;
   children: React.ReactNode;
 };
 
-function Nav({ allowed, counts, onNavigate }: Pick<AdminShellProps, "allowed" | "counts"> & { onNavigate?: () => void }) {
+function Nav({ variant = "admin", allowed, counts, onNavigate }: Pick<AdminShellProps, "variant" | "allowed" | "counts"> & { onNavigate?: () => void }) {
   const pathname = usePathname();
+  const items = (variant === "panel" ? PANEL_NAV : ADMIN_NAV).filter((n) => allowed.includes(n.key));
+  // El ítem activo es el de ruta más larga que coincide (así /panel/avisos/nuevo no marca también "Mis avisos").
+  const activeHref = items
+    .map((n) => n.href)
+    .filter((h) => pathname === h || pathname.startsWith(`${h}/`))
+    .sort((a, b) => b.length - a.length)[0];
   return (
     <nav className="flex flex-col gap-1" aria-label="Panel">
-      {NAV.filter((n) => allowed.includes(n.key)).map(({ key, href, label, icon: Icon, badge }) => {
-        const active = href === "/admin" ? pathname === "/admin" : pathname.startsWith(href);
-        const count = badge ? counts[badge] : 0;
+      {items.map(({ key, href, label, icon: Icon, badge }) => {
+        const active = href === activeHref;
+        const count = badge ? (counts[badge] ?? 0) : 0;
         return (
           <Link
             key={key}
@@ -97,25 +128,27 @@ function UserBox({ user }: Pick<AdminShellProps, "user">) {
   );
 }
 
-export function AdminShell({ user, allowed, counts, children }: AdminShellProps) {
+export function AdminShell({ variant = "admin", user, allowed, counts, children }: AdminShellProps) {
+  const home = variant === "panel" ? "/panel" : "/admin";
+  const [menuOpen, setMenuOpen] = useState(false);
   return (
     <div className="min-h-svh bg-background lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-svh flex-col gap-8 overflow-y-auto bg-brand-black p-5 lg:flex">
-        <Link href="/admin" aria-label="Panel Spropio" className="px-1 text-white">
+        <Link href={home} aria-label="Panel Spropio" className="px-1 text-white">
           <Logo className="h-8" />
         </Link>
         <div className="flex-1">
-          <Nav allowed={allowed} counts={counts} />
+          <Nav variant={variant} allowed={allowed} counts={counts} />
         </div>
         <UserBox user={user} />
       </aside>
 
       <div className="min-w-0">
         <header className="sticky top-0 z-40 flex h-16 items-center justify-between bg-brand-black px-4 lg:hidden">
-          <Link href="/admin" aria-label="Panel Spropio" className="text-white">
+          <Link href={home} aria-label="Panel Spropio" className="text-white">
             <Logo className="h-7" />
           </Link>
-          <Sheet>
+          <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger asChild>
               <button className="grid size-10 place-items-center rounded-full text-white hover:bg-white/10" aria-label="Abrir menú del panel">
                 <Menu className="size-6" />
@@ -126,7 +159,7 @@ export function AdminShell({ user, allowed, counts, children }: AdminShellProps)
               <div className="flex h-full flex-col gap-8">
                 <Logo className="h-8 text-white" />
                 <div className="flex-1">
-                  <Nav allowed={allowed} counts={counts} />
+                  <Nav variant={variant} allowed={allowed} counts={counts} onNavigate={() => setMenuOpen(false)} />
                 </div>
                 <UserBox user={user} />
               </div>

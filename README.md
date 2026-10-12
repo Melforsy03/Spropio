@@ -50,11 +50,14 @@ src/
 │   ├── layout/          # Header y footer
 │   ├── admin/           # Panel: shell, formularios, Kanban, gráficos
 │   ├── auth/            # Formularios de acceso y cuenta
+│   ├── panel/           # Panel del anunciante: asistente, planes, perfil
 │   ├── property/        # Tarjetas y componentes de propiedades
 │   └── ui/              # Componentes base (shadcn/ui)
 ├── generated/prisma/    # Cliente Prisma (generado, no se versiona)
 └── lib/
     ├── auth.ts          # Sesión, roles y auditoría (solo servidor)
+    ├── advertiser.ts    # Anunciantes: alcance de avisos/leads, plan vigente y cupos
+    ├── property-input.ts# Validación de inmuebles compartida (admin y anunciante)
     ├── settings.ts      # Configuración editable desde el panel (cacheada)
     ├── supabase/        # Clientes de Supabase (servidor y navegador)
     ├── db.ts            # Cliente Prisma (solo servidor)
@@ -82,6 +85,31 @@ public/
 | `/ingresar`, `/registro`, `/recuperar`, `/nueva-clave` | Acceso con correo y contraseña (Supabase Auth) |
 | `/auth/callback` | Destino de los enlaces de los correos (confirmar cuenta, recuperar contraseña) |
 | `/cuenta` | Mi cuenta: datos, contraseña, acceso al panel |
+| `/publicar` | Página comercial para anunciantes: cómo funciona, planes, preguntas |
+| `/anunciante/{id}`, `/inmobiliaria/{slug}` | Perfil público del anunciante o de la inmobiliaria con sus avisos |
+
+## Panel del anunciante (`/panel`)
+
+Para dueños directos, agentes e inmobiliarias (un cliente que entra a `/panel` elige "Soy dueño" o "Soy agente").
+
+| Sección | Qué hace |
+|---|---|
+| Resumen | Vistas, contactos, clics de WhatsApp y consultas (30 días), vistas por día, rendimiento y tasa de contacto por aviso, uso del plan, novedades |
+| Mis avisos | Listado por estado; editar, pausar, reactivar, renovar, marcar reservado/vendido, destacar (según el plan), eliminar |
+| Publicar aviso | Asistente de 7 pasos: tipo → ubicación en el mapa → características → precio → descripción → fotos → revisar y enviar |
+| Consultas | Leads de sus avisos con WhatsApp/llamada directa, estado, notas y visitas |
+| Notificaciones | Aviso aprobado/rechazado/pausado, nueva consulta, plan activado, aviso por vencer o vencido |
+| Perfil público | Foto, contacto y biografía; crear la inmobiliaria (RUC validado) con logo |
+| Equipo | (Inmobiliarias) sumar agentes por correo, permisos dueño/administrador/agente |
+| Mi plan | Uso de cupos y planes; los de pago se contratan por WhatsApp y se activan desde Admin → Usuarios → Plan |
+
+- **Reglas:** el envío respeta el cupo de avisos activos del plan (`PUBLICADO`, `EN_REVISION`, `RESERVADO`), el límite de
+  fotos y los destacados. Con "Revisar avisos" activo en Configuración, los avisos nuevos, renovados o con cambios de
+  título/descripción/tipo/ubicación pasan por Moderación.
+- **Inmobiliarias:** el dueño y los administradores ven y gestionan los avisos y consultas de todo el equipo; las
+  políticas de Storage (`can_manage_property`) aplican la misma regla a las fotos.
+- **Vencimientos:** `GET /api/cron/vencimientos` (Vercel Cron diario, `vercel.json`) vence avisos, avisa 3 días antes,
+  quita destacados caducados y marca planes vencidos. Requiere `Authorization: Bearer $CRON_SECRET`.
 
 ## Panel de administración (`/admin`)
 
@@ -140,6 +168,16 @@ Marca cada punto al hacerlo.
       vence el token (1 h). Si se necesita un bloqueo inmediato, añadir la clave secreta (`SUPABASE_SECRET_KEY`,
       solo servidor) y llamar a `auth.admin.updateUserById(id, { ban_duration })` al suspender.
 
+### Anunciantes y planes (Fase 4)
+- [ ] `CRON_SECRET` en Vercel (Vercel lo envía solo a las rutas de `vercel.json`). Sin él, la tarea de vencimientos responde 401.
+- [ ] En Vercel Hobby los cron jobs solo pueden ser diarios (es nuestro caso); revisar si se cambia la frecuencia.
+- [ ] Mientras no haya pasarela (Fase 7), los planes de pago se activan a mano en Admin → Usuarios → Plan al confirmar
+      la transferencia. Llevar control de los pagos fuera del sistema hasta entonces.
+- [ ] Notificaciones por **correo** al anunciante (nueva consulta, aviso aprobado/rechazado): hoy solo son dentro del
+      panel. Activarlas al configurar el SMTP/Resend.
+- [ ] Revisar los precios y cupos de los planes (`prisma/seed.ts` → tabla `plans`) antes de anunciarlos.
+- [ ] Las fotos de perfil y logos reemplazados quedan en Storage; añadir una limpieza periódica de archivos huérfanos.
+
 ### Fotos (Supabase Storage)
 - [ ] Plan de Storage: el gratuito incluye 1 GB; con ~20 fotos de ~250 KB por aviso son ~200 avisos. Supabase Pro trae 100 GB.
 - [ ] La optimización de imágenes de Next (`/_next/image`) en Vercel tiene cupo mensual; con mucho tráfico, valorar
@@ -155,7 +193,7 @@ Marca cada punto al hacerlo.
 - [ ] Cabeceras de seguridad (CSP, HSTS, X-Frame-Options, Referrer-Policy) en `next.config.ts`.
 
 ### Infraestructura
-- [ ] **Región:** la base está en Supabase `us-east-2` (Ohio). En Vercel usar la región `cle1` (Cleveland) para que
+- [ ] **Región:** la base está en Supabase `us-east-2` (Ohio). En Vercel usar la región `cle1` (Cleveland, ya fijada en `vercel.json`) para que
       cada consulta tarde ~1–2 ms y no ~100 ms. Hoy, en local, una página tarda 1–1,5 s por esa latencia.
 - [ ] Plan **Supabase Pro**: el gratuito pausa el proyecto tras 7 días sin actividad y no tiene backups diarios ni PITR.
 - [ ] Aplicar migraciones antes de cada despliegue: `npm run db:migrate` (no `prisma migrate deploy`, ver "Base de datos").

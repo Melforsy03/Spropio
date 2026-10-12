@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import { BadgeCheck, CheckCircle2, Loader2, Phone } from "lucide-react";
 import { WhatsAppIcon } from "@/components/brand/social-icons";
@@ -12,7 +13,7 @@ export type ContactCardProps = {
   propertyId?: string;
   projectId?: string;
   unitId?: string;
-  publisher: { name: string; logoUrl?: string | null; verified: boolean; subtitle: string };
+  publisher: { name: string; logoUrl?: string | null; verified: boolean; subtitle: string; href?: string };
   whatsapp?: string | null;
   phone?: string | null;
   whatsappMessage: string;
@@ -52,7 +53,17 @@ export function ContactCard(props: ContactCardProps) {
             {publisher.name}
             {publisher.verified && <BadgeCheck className="size-4 shrink-0 text-brand-orange" aria-label="Anunciante verificado" />}
           </p>
-          <p className="text-xs text-muted-foreground">{publisher.subtitle}</p>
+          <p className="text-xs text-muted-foreground">
+            {publisher.subtitle}
+            {publisher.href && (
+              <>
+                {" · "}
+                <Link href={publisher.href} className="font-medium text-brand-orange hover:underline">
+                  Ver sus avisos
+                </Link>
+              </>
+            )}
+          </p>
         </div>
       </div>
 
