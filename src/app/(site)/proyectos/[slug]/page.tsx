@@ -1,3 +1,4 @@
+import { getSettings } from "@/lib/settings";
 import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
@@ -25,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function ProjectPage({ params }: Props) {
-  const p = await getProjectBySlug((await params).slug);
+  const [p, settings] = await Promise.all([getProjectBySlug((await params).slug), getSettings()]);
   if (!p) notFound();
 
   const units = p.units.map((u) => ({
@@ -128,8 +129,8 @@ export default async function ProjectPage({ params }: Props) {
                 verified: p.agency?.verified ?? false,
                 subtitle: "Promotora del proyecto",
               },
-              whatsapp: p.agency?.whatsapp,
-              phone: p.agency?.phone,
+              whatsapp: p.agency?.whatsapp ?? settings.contact.whatsapp,
+              phone: p.agency?.phone ?? settings.contact.phone,
             }}
           />
         </section>

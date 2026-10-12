@@ -1,10 +1,12 @@
 import { WhatsAppIcon } from "@/components/brand/social-icons";
 import { whatsappLink } from "@/lib/contact";
+import { getSettings } from "@/lib/settings";
 
-export function WhatsAppFloat({ message = "Hola Spropio, quiero información sobre un terreno" }: { message?: string }) {
+export async function WhatsAppFloat({ message = "Hola Spropio, quiero información sobre un terreno" }: { message?: string }) {
+  const { contact } = await getSettings();
   return (
     <a
-      href={whatsappLink(undefined, message)}
+      href={whatsappLink(contact.whatsapp, message)}
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Escríbenos por WhatsApp"

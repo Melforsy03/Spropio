@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Mail, MapPin, Phone } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { FacebookIcon, InstagramIcon, TikTokIcon } from "@/components/brand/social-icons";
+import { getSettings } from "@/lib/settings";
 
 const COLUMNS = [
   {
@@ -44,7 +45,8 @@ const COLUMNS = [
   },
 ];
 
-export function SiteFooter() {
+export async function SiteFooter() {
+  const { contact, social } = await getSettings();
   return (
     <footer className="bg-brand-black text-white">
       <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
@@ -60,21 +62,25 @@ export function SiteFooter() {
                 <MapPin className="size-4 text-brand-orange" /> Ecuador
               </li>
               <li className="flex items-center gap-2">
-                <Phone className="size-4 text-brand-orange" /> +593 99 000 0000
+                <Phone className="size-4 text-brand-orange" /> {contact.phone}
               </li>
               <li className="flex items-center gap-2">
-                <Mail className="size-4 text-brand-orange" /> hola@spropio.com
+                <Mail className="size-4 text-brand-orange" /> {contact.email}
               </li>
             </ul>
             <div className="flex gap-2">
               {[
-                { Icon: FacebookIcon, label: "Facebook" },
-                { Icon: InstagramIcon, label: "Instagram" },
-                { Icon: TikTokIcon, label: "TikTok" },
-              ].map(({ Icon, label }) => (
+                { Icon: FacebookIcon, label: "Facebook", href: social.facebook },
+                { Icon: InstagramIcon, label: "Instagram", href: social.instagram },
+                { Icon: TikTokIcon, label: "TikTok", href: social.tiktok },
+              ]
+                .filter((s) => s.href)
+                .map(({ Icon, label, href }) => (
                 <a
                   key={label}
-                  href="#"
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   aria-label={label}
                   className="grid size-10 place-items-center rounded-full border border-white/15 text-white/80 transition hover:border-brand-orange hover:bg-brand-orange hover:text-white"
                 >

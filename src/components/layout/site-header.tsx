@@ -7,6 +7,7 @@ import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { useSessionName } from "./use-session";
 
 const NAV = [
   { href: "/venta/terrenos", label: "Terrenos" },
@@ -23,6 +24,7 @@ type SiteHeaderProps = {
 
 export function SiteHeader({ overlay = false }: SiteHeaderProps) {
   const [scrolled, setScrolled] = useState(false);
+  const sessionName = useSessionName();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -68,11 +70,11 @@ export function SiteHeader({ overlay = false }: SiteHeaderProps) {
             <Heart className="size-5" />
           </Link>
           <Link
-            href="/ingresar"
-            className="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium text-white/85 transition hover:bg-white/10 hover:text-white"
+            href={sessionName ? "/cuenta" : "/ingresar"}
+            className="flex max-w-44 items-center gap-2 rounded-full px-4 py-2 text-sm font-medium text-white/85 transition hover:bg-white/10 hover:text-white"
           >
-            <UserRound className="size-4" />
-            Ingresar
+            <UserRound className="size-4 shrink-0" />
+            <span className="truncate">{sessionName ?? "Ingresar"}</span>
           </Link>
           <Button asChild className="rounded-full bg-brand-orange px-5 font-semibold hover:bg-brand-orange-hover">
             <Link href="/publicar">Publica gratis</Link>
@@ -105,7 +107,7 @@ export function SiteHeader({ overlay = false }: SiteHeaderProps) {
               </nav>
               <div className="mt-auto flex flex-col gap-3">
                 <Button asChild variant="outline" className="rounded-full border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white">
-                  <Link href="/ingresar">Ingresar</Link>
+                  <Link href={sessionName ? "/cuenta" : "/ingresar"}>{sessionName ? "Mi cuenta" : "Ingresar"}</Link>
                 </Button>
                 <Button asChild className="rounded-full bg-brand-orange font-semibold hover:bg-brand-orange-hover">
                   <Link href="/publicar">Publica gratis</Link>

@@ -552,7 +552,7 @@ model PropertyMedia {
   property   Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
   type       MediaType @default(FOTO)
   url        String
-  publicId   String? // id en Cloudinary
+  publicId   String? // ruta en Supabase Storage (bucket "media")
   width      Int?
   height     Int?
   caption    String?

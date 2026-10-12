@@ -34,10 +34,12 @@ export function PropertyGallery({ photos, title }: { photos: Photo[]; title: str
   }
 
   const thumbs = photos.slice(1, 5);
+  // La cuadrícula se adapta a 1–4 miniaturas para no dejar huecos.
+  const grid = ["", "md:grid-cols-3", "md:grid-cols-3 md:grid-rows-2", "md:grid-cols-4 md:grid-rows-2", "md:grid-cols-4 md:grid-rows-2"][thumbs.length];
 
   return (
     <>
-      <div className={cn("grid gap-2 overflow-hidden rounded-3xl", thumbs.length > 0 && "md:grid-cols-4 md:grid-rows-2")}>
+      <div className={cn("grid gap-2 overflow-hidden rounded-3xl", grid)}>
         <button
           type="button"
           onClick={() => setOpen(0)}
@@ -46,7 +48,12 @@ export function PropertyGallery({ photos, title }: { photos: Photo[]; title: str
           <Image src={photos[0].url} alt={title} fill priority sizes="(min-width: 768px) 50vw, 100vw" className="object-cover transition duration-500 group-hover:scale-[1.02]" />
         </button>
         {thumbs.map((p, i) => (
-          <button key={p.url} type="button" onClick={() => setOpen(i + 1)} className="group relative hidden overflow-hidden md:block">
+          <button
+            key={p.url}
+            type="button"
+            onClick={() => setOpen(i + 1)}
+            className={cn("group relative hidden overflow-hidden md:block", thumbs.length === 3 && i === 2 && "md:col-span-2")}
+          >
             <Image src={p.url} alt={p.caption ?? `${title} — foto ${i + 2}`} fill sizes="25vw" className="object-cover transition duration-500 group-hover:scale-105" />
           </button>
         ))}

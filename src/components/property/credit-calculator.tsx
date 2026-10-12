@@ -12,17 +12,23 @@ type Props = {
   direct?: { minDownPct: number; maxMonths: number; ratePct: number };
   acceptsBank: boolean;
   acceptsBiess: boolean;
+  /** Tasas referenciales (configuración del panel). */
+  rates?: { bank: number; biess: number };
 };
 
-// Tasas referenciales para vivienda en Ecuador; el usuario puede ajustarlas.
-const DEFAULTS: Record<Exclude<Mode, "directo">, { rate: number; months: number; down: number; maxMonths: number }> = {
+// Plazos y entradas típicos para vivienda en Ecuador; las tasas vienen de la configuración y el usuario puede ajustarlas.
+const BASE: Record<Exclude<Mode, "directo">, { rate: number; months: number; down: number; maxMonths: number }> = {
   banco: { rate: 9.5, months: 180, down: 30, maxMonths: 240 },
   biess: { rate: 7.9, months: 240, down: 20, maxMonths: 300 },
 };
 
 const LABEL: Record<Mode, string> = { directo: "Crédito directo", banco: "Banco", biess: "BIESS" };
 
-export function CreditCalculator({ price, direct, acceptsBank, acceptsBiess }: Props) {
+export function CreditCalculator({ price, direct, acceptsBank, acceptsBiess, rates }: Props) {
+  const DEFAULTS = {
+    banco: { ...BASE.banco, rate: rates?.bank ?? BASE.banco.rate },
+    biess: { ...BASE.biess, rate: rates?.biess ?? BASE.biess.rate },
+  };
   const modes: Mode[] = [direct ? "directo" : null, "banco", acceptsBiess ? "biess" : null].filter(Boolean) as Mode[];
   const [mode, setMode] = useState<Mode>(modes[0]);
 

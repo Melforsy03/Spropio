@@ -48,10 +48,15 @@ src/
 │   ├── brand/           # Logo Spropio (SVG) e íconos de marca
 │   ├── home/            # Secciones de la portada
 │   ├── layout/          # Header y footer
+│   ├── admin/           # Panel: shell, formularios, Kanban, gráficos
+│   ├── auth/            # Formularios de acceso y cuenta
 │   ├── property/        # Tarjetas y componentes de propiedades
 │   └── ui/              # Componentes base (shadcn/ui)
 ├── generated/prisma/    # Cliente Prisma (generado, no se versiona)
 └── lib/
+    ├── auth.ts          # Sesión, roles y auditoría (solo servidor)
+    ├── settings.ts      # Configuración editable desde el panel (cacheada)
+    ├── supabase/        # Clientes de Supabase (servidor y navegador)
     ├── db.ts            # Cliente Prisma (solo servidor)
     └── queries/         # Consultas reutilizables (destacados, proyectos…)
 prisma/
@@ -74,6 +79,29 @@ public/
 | `/inmueble/{slug}` | Ficha de propiedad |
 | `/proyectos`, `/proyectos/{slug}` | Proyectos y masterplan interactivo |
 | `POST /api/track` | Registro de vistas y clics (sendBeacon) |
+| `/ingresar`, `/registro`, `/recuperar`, `/nueva-clave` | Acceso con correo y contraseña (Supabase Auth) |
+| `/auth/callback` | Destino de los enlaces de los correos (confirmar cuenta, recuperar contraseña) |
+| `/cuenta` | Mi cuenta: datos, contraseña, acceso al panel |
+
+## Panel de administración (`/admin`)
+
+| Sección | Roles | Qué hace |
+|---|---|---|
+| Dashboard | Superadmin, Admin, Asesor | KPIs, leads por día y por origen, últimos leads, avisos más vistos (el asesor ve solo lo suyo) |
+| Propiedades | Superadmin, Admin | Listado con filtros, alta/edición completa, fotos, publicar/pausar, destacar, verificar, eliminar |
+| Moderación | Superadmin, Admin | Cola de avisos "En revisión" (aprobar / rechazar con motivo) y denuncias |
+| Leads (CRM) | Superadmin, Admin, Asesor | Kanban arrastrable, ficha con notas, llamadas, visitas, asignación, exportar CSV |
+| Usuarios | Superadmin, Admin | Buscar, verificar, suspender; **solo el superadmin cambia roles** |
+| Configuración | Superadmin | WhatsApp, teléfono, correo, redes, duración de avisos, tasas de la calculadora |
+| Auditoría | Superadmin | Registro de cada acción del panel |
+
+- **Roles:** se validan en el servidor en cada página (`requireSection`) y en cada server action (`assertRole`).
+  `src/proxy.ts` solo refresca la sesión y redirige a `/ingresar` si no hay sesión.
+- **Primer superadministrador:** los correos de `SUPERADMIN_EMAILS` (`.env`) pasan a `SUPERADMIN` al iniciar sesión.
+  Para sumar personal: la persona se registra en `/registro` y el superadmin le cambia el rol en Usuarios.
+- **Fotos:** se procesan en el navegador (orientación EXIF, máx. 2048 px, WebP, marca de agua opcional) y se suben
+  directo a **Supabase Storage** (bucket público `media`, ruta `properties/<id>/<uuid>.webp`). Las políticas de
+  `storage.objects` (migración `20261012000000_auth_storage`) solo permiten escribir a staff o al dueño del aviso.
 
 ## Mapas
 
@@ -97,6 +125,27 @@ Logo vectorial en `public/brand/` y como componente en `src/components/brand/log
 Lista viva: cada fase añade aquí lo que habrá que cambiar o configurar antes de publicar en spropio.com.
 Marca cada punto al hacerlo.
 
+### Autenticación y correos (Fase 3)
+- [ ] **SMTP propio en Supabase** (Authentication → Emails → SMTP Settings), p. ej. Resend o Amazon SES con el dominio
+      spropio.com. El servidor de correo por defecto de Supabase solo envía a miembros del equipo del proyecto y
+      ~2 correos por hora: sin SMTP propio, los clientes no reciben el enlace de confirmación.
+- [ ] Authentication → URL Configuration: **Site URL** `https://spropio.com` y en **Redirect URLs** añadir
+      `https://spropio.com/auth/callback` (y la URL de previews de Vercel si se usan).
+- [ ] `NEXT_PUBLIC_SITE_URL=https://spropio.com` en Vercel (se usa en los enlaces de los correos).
+- [ ] Traducir al español las plantillas de correo de Supabase (confirmación, recuperación, cambio de correo).
+- [ ] `SUPERADMIN_EMAILS` en Vercel con el correo de la superadministradora.
+- [ ] Revisar en Authentication → Policies la longitud mínima de contraseña (la app exige 8 con letras y números).
+- [ ] Activar protección contra bots en Auth (CAPTCHA con Turnstile/hCaptcha) para registro y recuperación.
+- [ ] Suspender un usuario en el panel bloquea el acceso a la app, pero su sesión de Supabase sigue viva hasta que
+      vence el token (1 h). Si se necesita un bloqueo inmediato, añadir la clave secreta (`SUPABASE_SECRET_KEY`,
+      solo servidor) y llamar a `auth.admin.updateUserById(id, { ban_duration })` al suspender.
+
+### Fotos (Supabase Storage)
+- [ ] Plan de Storage: el gratuito incluye 1 GB; con ~20 fotos de ~250 KB por aviso son ~200 avisos. Supabase Pro trae 100 GB.
+- [ ] La optimización de imágenes de Next (`/_next/image`) en Vercel tiene cupo mensual; con mucho tráfico, valorar
+      el "Image Transformation" de Supabase o un CDN de imágenes.
+- [ ] Las fotos de demostración de `public/demo/` no están en Storage: se van al borrar los datos demo.
+
 ### Seguridad y credenciales
 - [ ] **Rotar la contraseña de la base de datos** (se compartió por chat durante el desarrollo) y actualizar `DATABASE_URL`.
 - [ ] Cargar las variables de entorno en Vercel (Production y Preview por separado); `.env` nunca se sube al repositorio.
@@ -118,10 +167,9 @@ Marca cada punto al hacerlo.
 - [ ] **Eliminar los datos de demostración:** `npm run db:seed:demo -- --remove` (borra el usuario demo, la inmobiliaria,
       6 propiedades y 4 proyectos) y luego borrar `public/demo/`.
 - [ ] Quitar `images.unsplash.com` de `images.remotePatterns` en `next.config.ts`.
-- [ ] Reemplazar los datos de contacto de prueba de `src/lib/contact.ts` (WhatsApp `593990000000`, teléfono, correo)
-      por los reales (o editarlos en Configuración del panel cuando esté conectado).
-- [ ] Revisar las tasas referenciales de la calculadora de crédito (`src/components/property/credit-calculator.tsx`:
-      banco 9,5 %, BIESS 7,9 %) contra las vigentes.
+- [ ] Poner los datos de contacto reales (WhatsApp `593990000000`, teléfono y correo son de prueba) en
+      **Panel → Configuración**.
+- [ ] Revisar en **Panel → Configuración** las tasas referenciales de la calculadora (banco 9,5 %, BIESS 7,9 %).
 - [ ] Ejecutar `npm run db:seed` en la base de producción (catálogos INEC, tipos, amenidades, sectores, planes, FAQ).
 
 ### Formularios, contadores y abuso

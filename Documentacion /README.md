@@ -88,7 +88,7 @@ Tipografías sugeridas: **Montserrat / Poppins** (títulos, alineada al logo) + 
 | Base de datos | **PostgreSQL + PostGIS** (Supabase) | Búsquedas geográficas: radio, polígono dibujado, cercanía |
 | ORM | **Prisma** | Tipado end-to-end, migraciones |
 | Autenticación | **Supabase Auth** | Email/contraseña, Google, magic link, roles |
-| Imágenes | **Cloudinary** | Marca de agua automática, WebP/AVIF, recortes |
+| Imágenes | **Supabase Storage** | Fotos optimizadas a WebP en el navegador, con marca de agua; bucket público con políticas por rol |
 | Mapas | **MapLibre + OpenFreeMap** (Google Maps opcional para autocompletar direcciones) | Mapas vectoriales gratuitos sin API key |
 | Búsqueda | PostgreSQL full-text + PostGIS (inicio) → **Typesense/Meilisearch** (escala) | |
 | Emails | **Resend + React Email** | Transaccionales y alertas |
@@ -351,7 +351,18 @@ Ingresos adicionales: destacar aviso individual, banners publicitarios, servicio
   - [x] Estadísticas por aviso: vistas, contactos, clics de WhatsApp y teléfono (por día)
   - [x] Proyectos: listado por provincia y página de proyecto con **masterplan interactivo** de lotes y formulario por lote
   - [x] Favoritos en el navegador (se pasan a la cuenta del usuario en la Fase 5)
-- [ ] Fase 3 — Autenticación + panel admin (siguiente)
+- [x] **Fase 3 — Autenticación + panel admin**
+  - [x] Supabase Auth con correo y contraseña: registro (busco / vendo / soy agente, consentimiento LOPDP),
+        ingreso, recuperación de contraseña, confirmación por correo, "Mi cuenta"
+  - [x] Roles verificados en el servidor; primer superadministrador por variable de entorno
+  - [x] Dashboard con KPIs, leads por día y por origen, avisos más vistos
+  - [x] Propiedades: listado con filtros por estado/tipo/provincia, alta y edición completas (terreno, ambientes,
+        atributos por tipo, servicios, amenidades, financiamiento, ubicación con mapa, SEO, publicación)
+  - [x] Fotos en Supabase Storage: optimización en el navegador, marca de agua, portada, orden por arrastre
+  - [x] Moderación: cola de avisos con alertas de calidad, aprobar/rechazar con motivo, denuncias
+  - [x] CRM: Kanban arrastrable, ficha del lead (notas, llamadas, WhatsApp, visitas), asignación a asesores, CSV
+  - [x] Usuarios (roles, verificación, suspensión), Configuración editable y Auditoría
+- [ ] Fase 4 — Panel del anunciante (siguiente)
 
 > **Mapas:** se usa MapLibre con teselas gratuitas de OpenFreeMap (sin API key ni costo). Google Maps se puede
 > incorporar más adelante para el autocompletado de direcciones al publicar.
@@ -363,4 +374,4 @@ Ingresos adicionales: destacar aviso individual, banners publicitarios, servicio
 - **Node.js 20 LTS o superior** (recomendado 22 LTS) — instalar con [nvm](https://github.com/nvm-sh/nvm).
 - npm o pnpm.
 - Git.
-- Cuentas: Supabase, Vercel, Cloudinary, Google Cloud (Maps), Resend, Payphone/Kushki (cuando corresponda).
+- Cuentas: Supabase (base de datos, Auth y Storage), Vercel, Resend (SMTP), Payphone/Kushki (cuando corresponda).

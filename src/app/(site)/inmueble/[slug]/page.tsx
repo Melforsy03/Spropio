@@ -25,6 +25,7 @@ import { PropertyGallery } from "@/components/property/property-gallery";
 import { ShareButton } from "@/components/property/share-button";
 import { ViewTracker } from "@/components/property/view-tracker";
 import { whatsappLink } from "@/lib/contact";
+import { getSettings } from "@/lib/settings";
 import { formatArea, formatPlace, formatUSD } from "@/lib/format";
 import { LAND_USE, LISTING_STATUS, OPERATION, ROAD_ACCESS, TITLE_STATUS, TOPOGRAPHY, propertyCode } from "@/lib/labels";
 import { getPropertyBySlug, getSimilarListings } from "@/lib/queries/listings";
@@ -73,7 +74,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 export default async function PropertyPage({ params }: Props) {
   const p = await getPropertyBySlug((await params).slug);
   if (!p) notFound();
-  const similar = await getSimilarListings(p);
+  const [similar, settings] = await Promise.all([getSimilarListings(p), getSettings()]);
 
   const price = p.price.toNumber();
   const landArea = num(p.landArea);
@@ -87,7 +88,7 @@ export default async function PropertyPage({ params }: Props) {
   const available = p.status === "PUBLICADO";
 
   const publisherName = p.agency?.name ?? p.publisher.fullName ?? "Anunciante";
-  const whatsapp = p.agency?.whatsapp ?? p.publisher.whatsapp ?? p.publisher.phone;
+  const whatsapp = p.agency?.whatsapp ?? p.publisher.whatsapp ?? p.publisher.phone ?? settings.contact.whatsapp;
   const phone = p.agency?.phone ?? p.publisher.phone;
   const waMessage = `Hola, vi en Spropio el aviso ${code} "${p.title}" (${formatUSD(price)}) y me interesa. ¿Sigue disponible?`;
 
@@ -155,7 +156,7 @@ export default async function PropertyPage({ params }: Props) {
     name: p.title,
     description: p.description,
     url: `https://spropio.com/inmueble/${p.slug}`,
-    image: p.media.map((m) => `https://spropio.com${m.url.startsWith("/") ? m.url : `/${m.url}`}`),
+    image: p.media.map((m) => (m.url.startsWith("http") ? m.url : `https://spropio.com${m.url.startsWith("/") ? m.url : `/${m.url}`}`)),
     datePosted: p.publishedAt?.toISOString(),
     offers: { "@type": "Offer", price, priceCurrency: "USD", availability: available ? "https://schema.org/InStock" : "https://schema.org/SoldOut" },
     address: { "@type": "PostalAddress", addressLocality: p.canton.name, addressRegion: p.province.name, addressCountry: "EC" },
@@ -272,6 +273,7 @@ export default async function PropertyPage({ params }: Props) {
                 }
                 acceptsBank={p.acceptsBankCredit}
                 acceptsBiess={p.acceptsBiess}
+                rates={{ bank: settings.credit.bankRate, biess: settings.credit.biessRate }}
               />
             </section>
 
