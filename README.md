@@ -3,6 +3,8 @@
 Portal inmobiliario del Ecuador, enfocado en terrenos. **"Tu terreno más cerca de ti"**.
 
 El plan maestro completo (funcionalidades, arquitectura y fases) está en [`Documentacion /README.md`](./Documentacion%20/README.md).
+Todo lo que hace la aplicación hoy y cómo debe responder en cada caso está en
+[`Documentacion /FUNCIONALIDADES.md`](./Documentacion%20/FUNCIONALIDADES.md).
 
 ## Requisitos
 

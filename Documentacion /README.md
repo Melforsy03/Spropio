@@ -5,6 +5,8 @@
 
 ---
 
+> Comportamiento detallado de lo ya construido (caso por caso): [`FUNCIONALIDADES.md`](./FUNCIONALIDADES.md).
+
 ## Índice
 
 1. [Decisiones del proyecto](#1-decisiones-del-proyecto)

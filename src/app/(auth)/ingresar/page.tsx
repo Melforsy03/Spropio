@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SignInForm } from "@/components/auth/sign-in-form";
+import { isAdvertiser } from "@/lib/advertiser";
 import { getCurrentUser, isStaff } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "Ingresar", robots: { index: false } };
@@ -13,7 +14,10 @@ const NOTICES: Record<string, string> = {
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {
   const { next, error } = await searchParams;
   const user = await getCurrentUser();
-  if (user) redirect(next?.startsWith("/") && !next.startsWith("//") ? next : isStaff(user.role) ? "/admin" : "/cuenta");
+  if (user) {
+    const home = isStaff(user.role) ? "/admin" : isAdvertiser(user.role) ? "/panel" : "/cuenta";
+    redirect(next?.startsWith("/") && !next.startsWith("//") ? next : home);
+  }
 
   return (
     <>
